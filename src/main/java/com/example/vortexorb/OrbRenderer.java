@@ -28,36 +28,45 @@ public final class OrbRenderer {
         VertexConsumer out = buffers.getBuffer(RenderType.lightning());
         int[] c = COLORS[color];
 
-        float pulse = 1 + 0.08F * (float) Math.sin(time * 0.6F);
+        float pulse = 1 + 0.09F * (float) Math.sin(time * 0.75F);
         Matrix4f core = pose.last().pose();
-        int white = color == 1 ? 40 : 120; // тёмно-синему меньше белизны в центре
-        sphere(core, out, size * 0.35F * pulse,
-                Math.min(255, c[0] + white), Math.min(255, c[1] + white), Math.min(255, c[2] + white), 150);
-        sphere(core, out, size * 0.55F * pulse, c[0], c[1], c[2], 110);
-        sphere(core, out, size * 0.70F * pulse, c[0], c[1], c[2], 55);
 
-        // потоки воздуха, слегка подкрашенные цветом сферы
-        for (int i = 0; i < 7; i++) {
+        // Более крупное цветное ядро: насыщенный внешний слой и яркий градиент к центру.
+        sphere(core, out, size * 0.82F * pulse, c[0], c[1], c[2], 105);
+        sphere(core, out, size * 0.66F * pulse,
+                Math.min(255, c[0] + 18), Math.min(255, c[1] + 18), Math.min(255, c[2] + 18), 155);
+        sphere(core, out, size * 0.47F * pulse,
+                (c[0] * 2 + 255) / 3, (c[1] * 2 + 255) / 3, (c[2] * 2 + 255) / 3, 205);
+        sphere(core, out, size * 0.25F * pulse,
+                (c[0] + 3 * 255) / 4, (c[1] + 3 * 255) / 4, (c[2] + 3 * 255) / 4, 245);
+
+        // Резкие многослойные воздушные ленты, закрученные вокруг ядра.
+        for (int i = 0; i < 11; i++) {
             pose.pushPose();
-            float speed = (i % 2 == 0 ? 1 : -1) * (14 + i * 3);
-            pose.mulPose(Axis.YP.rotationDegrees(i * 51 + time * speed * 0.4F));
-            pose.mulPose(Axis.XP.rotationDegrees(i * 37 + time * 3));
+            float direction = (i % 2 == 0 ? 1 : -1);
+            float speed = direction * (22 + i * 3.5F);
+            pose.mulPose(Axis.YP.rotationDegrees(i * 32.7F + time * speed * 0.45F));
+            pose.mulPose(Axis.XP.rotationDegrees(i * 47.0F + time * direction * 5.5F));
             pose.mulPose(Axis.YP.rotationDegrees(time * speed));
-            stream(pose.last().pose(), out, size * (0.8F + 0.06F * i), size * 0.09F, c);
+            float bandRadius = size * (0.86F + 0.055F * (i % 4));
+            float bandWidth = size * (0.045F + 0.012F * (i % 3));
+            stream(pose.last().pose(), out, bandRadius, bandWidth, c, i * 0.73F);
             pose.popPose();
         }
     }
 
     /** Изогнутая лента: прозрачная на концах, плотнее в середине. */
-    private static void stream(Matrix4f m, VertexConsumer out, float radius, float width, int[] tint) {
-        // в основном белый цвет с лёгким оттенком цвета сферы
+    private static void stream(Matrix4f m, VertexConsumer out, float radius, float width,
+                                int[] tint, float phase) {
         int r = (3 * 255 + tint[0]) / 4;
         int g = (3 * 255 + tint[1]) / 4;
         int b = (3 * 255 + tint[2]) / 4;
-        int parts = 20;
+        int parts = 28;
         for (int i = 0; i < parts; i++) {
-            float[] a = edge(radius, width, (float) i / parts);
-            float[] b2 = edge(radius, width, (float) (i + 1) / parts);
+            float t0 = (float) i / parts;
+            float t1 = (float) (i + 1) / parts;
+            float[] a = edge(radius, width, t0, phase);
+            float[] b2 = edge(radius, width, t1, phase);
             float[][] q = {
                 {a[0], a[2], a[1], a[3]}, {a[0], -a[2], a[1], a[3]},
                 {b2[0], -b2[2], b2[1], b2[3]}, {b2[0], b2[2], b2[1], b2[3]}
@@ -67,14 +76,18 @@ public final class OrbRenderer {
             }
         }
     }
-
-    // возвращает x, z, половину ширины и прозрачность в точке t
-    private static float[] edge(float radius, float width, float t) {
-        double angle = t * Math.PI * 1.3;
-        float fade = (float) Math.sin(t * Math.PI);
-        float r = radius * (0.85F + 0.25F * t);
+    // Волнистая лента с резкими сужениями и всплесками ширины по ходу потока.
+    private static float[] edge(float radius, float width, float t, float phase) {
+        double angle = t * Math.PI * 1.75 + Math.sin(t * Math.PI * 7 + phase) * 0.16;
+        float envelope = (float) Math.sin(t * Math.PI);
+        float jagged = 0.58F + 0.42F * (float) Math.abs(Math.sin(t * Math.PI * 5 + phase));
+        float radial = radius * (0.88F + 0.20F * t
+                + 0.045F * (float) Math.sin(t * Math.PI * 8 + phase));
         return new float[] {
-            (float) (r * Math.cos(angle)), (float) (r * Math.sin(angle)), width * fade, 90 * fade
+            (float) (radial * Math.cos(angle)),
+            (float) (radial * Math.sin(angle)),
+            width * envelope * jagged,
+            155 * envelope * (0.55F + 0.45F * jagged)
         };
     }
 
