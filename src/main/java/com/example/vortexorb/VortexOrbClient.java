@@ -119,14 +119,23 @@ public class VortexOrbClient {
                 pose.mulPose(Axis.XP.rotationDegrees(-32.0F * progress));
                 pose.mulPose(Axis.ZP.rotationDegrees(side * 13.0F * progress));
             }
-            if (e.getHand() != InteractionHand.MAIN_HAND
-                    || !VortexOrb.VISIBLE.containsKey(player.getId())) return;
+            if (e.getHand() != InteractionHand.MAIN_HAND) return;
             float side = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
-            pose.pushPose();
-            pose.translate(0.4F * side, -0.25F, -0.8F);
-            OrbRenderer.render(pose, e.getMultiBufferSource(), player.tickCount + e.getPartialTick(), 0.13F,
-                    VortexOrb.VISIBLE.get(player.getId()));
-            pose.popPose();
+            if (castTicksLeft > 0) {
+                float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
+                pose.pushPose();
+                pose.translate(0.4F * side, -0.25F, -0.8F);
+                OrbRenderer.render(pose, e.getMultiBufferSource(),
+                        player.tickCount + e.getPartialTick(), 0.025F + 0.105F * progress,
+                        VortexOrb.clientColor);
+                pose.popPose();
+            } else if (VortexOrb.VISIBLE.containsKey(player.getId())) {
+                pose.pushPose();
+                pose.translate(0.4F * side, -0.25F, -0.8F);
+                OrbRenderer.render(pose, e.getMultiBufferSource(), player.tickCount + e.getPartialTick(), 0.13F,
+                        VortexOrb.VISIBLE.get(player.getId()));
+                pose.popPose();
+            }
         });
 
         NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Post e) -> {
