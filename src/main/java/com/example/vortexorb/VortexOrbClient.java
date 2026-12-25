@@ -183,7 +183,7 @@ public class VortexOrbClient {
             float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
             float scale = casting ? 0.055F + 0.265F * Mth.clamp(progress, 0.0F, 1.0F) : 0.32F;
             OrbRenderer.render(pose, e.getMultiBufferSource(),
-                    player.tickCount, scale, color);
+                    net.minecraft.Util.getMillis() * 0.02F, scale, color);
             pose.popPose();
         });
 
