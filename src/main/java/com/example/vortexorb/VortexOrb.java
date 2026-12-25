@@ -34,7 +34,7 @@ public class VortexOrb {
     public static final String ID = "vortexorb";
 
     public static final float MAX_ENERGY = 100;
-    public static final int COLORS = 6;
+    public static final int COLORS = 11;
 
     private static final Set<UUID> ACTIVE = new HashSet<>();
     private static final Map<UUID, Float> ENERGY = new HashMap<>();
@@ -99,6 +99,12 @@ public class VortexOrb {
     private void onTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !player.isAlive()) return;
         boolean active = ACTIVE.contains(player.getUUID());
+        boolean holdingPalette = player.getMainHandItem().is(ModItems.COLOR_PALETTE.get())
+                || player.getOffhandItem().is(ModItems.COLOR_PALETTE.get());
+        if (active && holdingPalette) {
+            turnOff(player);
+            active = false;
+        }
         float value = Math.max(0, Math.min(MAX_ENERGY, energy(player)
                 + (active ? -Config.DRAIN.get() / 20.0F : Config.REGEN.get() / 20.0F)));
         ENERGY.put(player.getUUID(), value);
@@ -146,7 +152,6 @@ public class VortexOrb {
 
         // The orb is consumed by the first successful hit.
         turnOff(player);
-        ENERGY.put(player.getUUID(), Math.max(0, energy(player) - Config.HIT_COST.get()));
 
         LivingEntity target = event.getEntity();
         float damage = Config.DAMAGE.get().floatValue();
@@ -213,6 +218,7 @@ public class VortexOrb {
                 player.serverLevel().playSound(null, player.blockPosition(),
                         SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.5F, 1.3F);
             } else if (energy(player) >= Config.HIT_COST.get()) {
+                ENERGY.put(id, energy(player) - Config.HIT_COST.get());
                 ACTIVE.add(id);
                 player.serverLevel().playSound(null, player.blockPosition(),
                         SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.5F, 1.3F);
