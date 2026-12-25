@@ -19,6 +19,13 @@ import org.lwjgl.glfw.GLFW;
 
 @Mod(value = VortexOrb.ID, dist = Dist.CLIENT)
 public class VortexOrbClient {
+    private static int castTicksLeft = 0;
+    private static int castTotalTicks = VortexOrb.CAST_TICKS;
+
+    public static void syncCastStatus(int left, int total) {
+        castTicksLeft = Math.max(0, left);
+        castTotalTicks = Math.max(1, total);
+    }
     private static final KeyMapping KEY = new KeyMapping("key.vortexorb.toggle",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "key.categories.vortexorb");
 
@@ -32,7 +39,11 @@ public class VortexOrbClient {
                 }
             }
         });
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
+            if (castTicksLeft > 0) castTicksLeft--;
+        });
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
+            castTicksLeft = 0;
             VortexOrb.VISIBLE.clear();
             VortexOrb.clientEnergy = VortexOrb.MAX_ENERGY;
             VortexOrb.clientColor = 0;
@@ -42,8 +53,22 @@ public class VortexOrbClient {
             var mc = Minecraft.getInstance();
             if (mc.player == null || mc.options.hideGui) return;
             if (!VortexOrb.VISIBLE.containsKey(mc.player.getId())
-                    && VortexOrb.clientEnergy >= VortexOrb.MAX_ENERGY) return;
+                    && VortexOrb.clientEnergy >= VortexOrb.MAX_ENERGY && castTicksLeft <= 0) return;
             var gui = e.getGuiGraphics();
+            if (castTicksLeft > 0) {
+                int barWidth = 132;
+                int barX = (gui.guiWidth() - barWidth) / 2;
+                int barY = gui.guiHeight() - 54;
+                float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
+                int filled = Math.round(barWidth * Mth.clamp(progress, 0.0F, 1.0F));
+                gui.fill(barX - 2, barY - 2, barX + barWidth + 2, barY + 15, 0xCC080D18);
+                gui.drawCenteredString(mc.font, Component.translatable("vortexorb.casting",
+                        String.format(java.util.Locale.ROOT, "%.1f", castTicksLeft / 20.0F)),
+                        gui.guiWidth() / 2, barY - 13, 0xFFEAF6FF);
+                gui.fill(barX, barY, barX + barWidth, barY + 5, 0xFF263548);
+                gui.fill(barX, barY, barX + filled, barY + 5, OrbRenderer.argb(VortexOrb.clientColor));
+                gui.fill(barX, barY, barX + filled, barY + 1, 0x99FFFFFF);
+            }
             int x = 12;
             int panelY = gui.guiHeight() - 34;
             int panelWidth = 112;
@@ -82,10 +107,21 @@ public class VortexOrbClient {
 
         NeoForge.EVENT_BUS.addListener((RenderHandEvent e) -> {
             var player = Minecraft.getInstance().player;
-            if (player == null || e.getHand() != InteractionHand.MAIN_HAND
+            if (player == null) return;
+            PoseStack pose = e.getPoseStack();
+            if (castTicksLeft > 0) {
+                float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
+                float lift = (float) Math.sin(progress * Math.PI) * 0.18F + progress * 0.10F;
+                float side = e.getHand() == InteractionHand.MAIN_HAND
+                        ? (player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1)
+                        : (player.getMainArm() == HumanoidArm.RIGHT ? -1 : 1);
+                pose.translate(0.0F, lift, 0.0F);
+                pose.mulPose(Axis.XP.rotationDegrees(-32.0F * progress));
+                pose.mulPose(Axis.ZP.rotationDegrees(side * 13.0F * progress));
+            }
+            if (e.getHand() != InteractionHand.MAIN_HAND
                     || !VortexOrb.VISIBLE.containsKey(player.getId())) return;
             float side = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
-            PoseStack pose = e.getPoseStack();
             pose.pushPose();
             pose.translate(0.4F * side, -0.25F, -0.8F);
             OrbRenderer.render(pose, e.getMultiBufferSource(), player.tickCount + e.getPartialTick(), 0.13F,
