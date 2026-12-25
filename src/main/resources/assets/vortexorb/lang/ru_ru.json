@@ -10,5 +10,20 @@
   "vortexorb.color.2": "Фиолетовый",
   "vortexorb.color.3": "Красный",
   "vortexorb.color.4": "Жёлтый",
-  "vortexorb.color.5": "Белый"
+  "vortexorb.color.5": "Белый",
+  "vortexorb.color.6": "Зелёный",
+  "vortexorb.color.7": "Оранжевый",
+  "vortexorb.color.8": "Розовый",
+  "vortexorb.color.9": "Бирюзовый",
+  "vortexorb.color.10": "Чёрный",
+  "vortexorb.palette_hands": "Необходим пустой слот",
+  "vortexorb.color.11": "Индиго",
+  "vortexorb.color.12": "Бордовый",
+  "vortexorb.color.13": "Лаймовый",
+  "vortexorb.color.14": "Персиковый",
+  "vortexorb.color.15": "Коричневый",
+  "vortexorb.color.16": "Светло-жёлтый",
+  "vortexorb.color.17": "Серебристый",
+  "vortexorb.color.18": "Малиновый",
+  "vortexorb.casting": "Создание сферы: %s сек."
 }

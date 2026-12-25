@@ -34,12 +34,15 @@ public class VortexOrb {
     public static final String ID = "vortexorb";
 
     public static final float MAX_ENERGY = 100;
-    public static final int COLORS = 6;
+    public static final int COLORS = 19;
+    public static final int CAST_TICKS = 30;
 
     private static final Set<UUID> ACTIVE = new HashSet<>();
     private static final Map<UUID, Float> ENERGY = new HashMap<>();
     private static final Map<UUID, Integer> COLOR = new HashMap<>();
     private static final Map<UUID, Long> LAST_HIT = new HashMap<>();
+    private static final Map<UUID, Float> ACTIVATION_REFUND = new HashMap<>();
+    private static final Map<UUID, Integer> CASTING = new HashMap<>();
 
     public static final Map<Integer, Integer> VISIBLE = new HashMap<>();
     public static float clientEnergy = MAX_ENERGY;
@@ -69,6 +72,8 @@ public class VortexOrb {
             ENERGY.remove(id);
             COLOR.remove(id);
             LAST_HIT.remove(id);
+            ACTIVATION_REFUND.remove(id);
+            CASTING.remove(id);
         });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent e) -> {
             ENERGY.remove(e.getEntity().getUUID());
@@ -98,9 +103,52 @@ public class VortexOrb {
 
     private void onTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !player.isAlive()) return;
-        boolean active = ACTIVE.contains(player.getUUID());
-        float value = Math.max(0, Math.min(MAX_ENERGY, energy(player)
-                + (active ? -Config.DRAIN.get() / 20.0F : Config.REGEN.get() / 20.0F)));
+        UUID playerId = player.getUUID();
+        Integer castLeft = CASTING.get(playerId);
+        if (castLeft != null) {
+            if (!player.getMainHandItem().isEmpty()) {
+                CASTING.remove(playerId);
+                float refund = ACTIVATION_REFUND.getOrDefault(playerId, 0.0F);
+                ENERGY.put(playerId, Math.min(MAX_ENERGY, energy(player) + refund));
+                ACTIVATION_REFUND.remove(playerId);
+                PacketDistributor.sendToPlayer(player, new Packets.CastStatus(0, CAST_TICKS));
+            } else if (castLeft <= 1) {
+                CASTING.remove(playerId);
+                ACTIVE.add(playerId);
+                PacketDistributor.sendToPlayer(player, new Packets.CastStatus(0, CAST_TICKS));
+                sendSync(player);
+                player.serverLevel().playSound(null, player.blockPosition(),
+                        SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.8F, 1.7F);
+            } else {
+                CASTING.put(playerId, castLeft - 1);
+                if (player.tickCount % 3 == 0) {
+                    double angle = player.tickCount * 0.42D;
+                    double radius = 0.65D;
+                    double px = player.getX() + Math.cos(angle) * radius;
+                    double pz = player.getZ() + Math.sin(angle) * radius;
+                    player.serverLevel().sendParticles(ParticleTypes.END_ROD,
+                            px, player.getY() + 1.0D + (CAST_TICKS - castLeft) * 0.012D, pz,
+                            2, 0.025, 0.04, 0.025, 0.015);
+                }
+                if (player.tickCount % 2 == 0) {
+                    PacketDistributor.sendToPlayer(player, new Packets.CastStatus(castLeft - 1, CAST_TICKS));
+                }
+            }
+        }
+        boolean active = ACTIVE.contains(playerId);
+        boolean holdingMainHandItem = !player.getMainHandItem().isEmpty();
+        if (active && holdingMainHandItem) {
+            float refund = ACTIVATION_REFUND.getOrDefault(playerId, 0.0F);
+            ENERGY.put(playerId, Math.min(MAX_ENERGY, energy(player) + refund));
+            ACTIVATION_REFUND.remove(playerId);
+            turnOff(player);
+            active = false;
+        }
+        boolean casting = CASTING.containsKey(playerId);
+        float energyChange = active
+                ? -Config.DRAIN.get() / 20.0F
+                : (casting ? 0.0F : Config.REGEN.get() / 20.0F);
+        float value = Math.max(0, Math.min(MAX_ENERGY, energy(player) + energyChange));
         ENERGY.put(player.getUUID(), value);
         if (active && value <= 0) turnOff(player);
         if (active) {
@@ -137,6 +185,13 @@ public class VortexOrb {
                 || !(event.getSource().getDirectEntity() instanceof ServerPlayer player)
                 || !ACTIVE.contains(player.getUUID())) return;
 
+        // Never allow an orb attack to trigger while the main hand holds an item.
+        if (!player.getMainHandItem().isEmpty()) {
+            ACTIVATION_REFUND.remove(player.getUUID());
+            turnOff(player);
+            return;
+        }
+
         long now = player.level().getGameTime();
         long lastHit = LAST_HIT.getOrDefault(player.getUUID(), Long.MIN_VALUE);
         if (lastHit != Long.MIN_VALUE && now - lastHit < Config.COOLDOWN_TICKS.get()) {
@@ -144,9 +199,18 @@ public class VortexOrb {
         }
         LAST_HIT.put(player.getUUID(), now);
 
-        // The orb is consumed by the first successful hit.
+        // The orb is consumed by the first successful hit; activation is not refunded.
+        ACTIVATION_REFUND.remove(player.getUUID());
         turnOff(player);
-        ENERGY.put(player.getUUID(), Math.max(0, energy(player) - Config.HIT_COST.get()));
+
+        // A falling smash launches the attacker upward, similar to a mace smash.
+        if (player.fallDistance > 1.5F && player.getDeltaMovement().y < 0.0D) {
+            double launch = 0.85D + Math.min(player.fallDistance * 0.04D, 0.75D);
+            player.setDeltaMovement(player.getDeltaMovement().x, launch, player.getDeltaMovement().z);
+            player.fallDistance = 0.0F;
+            player.setOnGround(false);
+            player.hurtMarked = true;
+        }
 
         LivingEntity target = event.getEntity();
         float damage = Config.DAMAGE.get().floatValue();
@@ -209,11 +273,28 @@ public class VortexOrb {
         registrar.playToServer(Packets.ToggleOrb.TYPE, Packets.ToggleOrb.CODEC, (packet, context) -> {
             ServerPlayer player = (ServerPlayer) context.player();
             UUID id = player.getUUID();
-            if (ACTIVE.remove(id)) {
+            if (CASTING.containsKey(id)) {
+                CASTING.remove(id);
+                float refund = ACTIVATION_REFUND.getOrDefault(id, 0.0F);
+                ENERGY.put(id, Math.min(MAX_ENERGY, energy(player) + refund));
+                ACTIVATION_REFUND.remove(id);
+                PacketDistributor.sendToPlayer(player, new Packets.CastStatus(0, CAST_TICKS));
                 player.serverLevel().playSound(null, player.blockPosition(),
                         SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.5F, 1.3F);
+            } else if (ACTIVE.remove(id)) {
+                float refund = ACTIVATION_REFUND.getOrDefault(id, 0.0F);
+                ENERGY.put(id, Math.min(MAX_ENERGY, energy(player) + refund));
+                ACTIVATION_REFUND.remove(id);
+                player.serverLevel().playSound(null, player.blockPosition(),
+                        SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.5F, 1.3F);
+            } else if (!player.getMainHandItem().isEmpty()) {
+                player.displayClientMessage(Component.translatable("vortexorb.palette_hands"), true);
             } else if (energy(player) >= Config.HIT_COST.get()) {
-                ACTIVE.add(id);
+                float activationCost = Config.HIT_COST.get().floatValue();
+                ENERGY.put(id, Math.max(0.0F, energy(player) - activationCost));
+                ACTIVATION_REFUND.put(id, activationCost);
+                CASTING.put(id, CAST_TICKS);
+                PacketDistributor.sendToPlayer(player, new Packets.CastStatus(CAST_TICKS, CAST_TICKS));
                 player.serverLevel().playSound(null, player.blockPosition(),
                         SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.5F, 1.3F);
             } else {
@@ -238,6 +319,11 @@ public class VortexOrb {
         registrar.playToClient(Packets.Status.TYPE, Packets.Status.CODEC, (packet, context) -> {
             clientEnergy = packet.energy();
             clientColor = packet.color();
+        });
+        registrar.playToClient(Packets.CastStatus.TYPE, Packets.CastStatus.CODEC, (packet, context) -> {
+            if (FMLEnvironment.dist == Dist.CLIENT) {
+                VortexOrbClient.syncCastStatus(packet.ticksLeft(), packet.totalTicks());
+            }
         });
     }
 }

@@ -50,6 +50,17 @@ public final class Packets {
         public CustomPacketPayload.Type<Sync> type() { return TYPE; }
     }
 
+    public record CastStatus(int ticksLeft, int totalTicks) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<CastStatus> TYPE = Packets.type("cast_status");
+        public static final StreamCodec<RegistryFriendlyByteBuf, CastStatus> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, CastStatus::ticksLeft,
+                ByteBufCodecs.VAR_INT, CastStatus::totalTicks,
+                CastStatus::new);
+
+        @Override
+        public CustomPacketPayload.Type<CastStatus> type() { return TYPE; }
+    }
+
     public record Status(float energy, int color) implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<Status> TYPE = Packets.type("status");
         public static final StreamCodec<RegistryFriendlyByteBuf, Status> CODEC = StreamCodec.composite(

@@ -10,5 +10,20 @@
   "vortexorb.color.2": "Purple",
   "vortexorb.color.3": "Red",
   "vortexorb.color.4": "Yellow",
-  "vortexorb.color.5": "White"
+  "vortexorb.color.5": "White",
+  "vortexorb.color.6": "Green",
+  "vortexorb.color.7": "Orange",
+  "vortexorb.color.8": "Pink",
+  "vortexorb.color.9": "Turquoise",
+  "vortexorb.color.10": "Black",
+  "vortexorb.palette_hands": "An empty hand slot is required",
+  "vortexorb.color.11": "Indigo",
+  "vortexorb.color.12": "Burgundy",
+  "vortexorb.color.13": "Lime",
+  "vortexorb.color.14": "Peach",
+  "vortexorb.color.15": "Brown",
+  "vortexorb.color.16": "Light Yellow",
+  "vortexorb.color.17": "Silver",
+  "vortexorb.color.18": "Raspberry",
+  "vortexorb.casting": "Creating orb: %s sec."
 }
