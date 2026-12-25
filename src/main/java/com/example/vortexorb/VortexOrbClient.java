@@ -175,8 +175,11 @@ public class VortexOrbClient {
             THIRD_PERSON_ARM_PIVOTS.put(player.getId(), new float[]{
                     right.x, right.y, right.z, left.x, left.y, left.z
             });
+            // Cancel the animation's small outward X offsets, then move both wrists forward/down.
+            right.x += 1.0F;
             right.y += 1.0F;
             right.z -= 1.5F;
+            left.x -= 1.0F;
             left.y += 1.0F;
             left.z -= 1.5F;
 
