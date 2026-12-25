@@ -34,7 +34,7 @@ public class VortexOrb {
     public static final String ID = "vortexorb";
 
     public static final float MAX_ENERGY = 100;
-    public static final int COLORS = 20;
+    public static final int COLORS = 19;
     public static final int CAST_TICKS = 30;
 
     private static final Set<UUID> ACTIVE = new HashSet<>();
