@@ -44,13 +44,40 @@ public class VortexOrbClient {
             if (!VortexOrb.VISIBLE.containsKey(mc.player.getId())
                     && VortexOrb.clientEnergy >= VortexOrb.MAX_ENERGY) return;
             var gui = e.getGuiGraphics();
-            int x = 10;
-            int y = gui.guiHeight() - 20;
-            int filled = Math.round(VortexOrb.clientEnergy / VortexOrb.MAX_ENERGY * 100.0F);
-            gui.fill(x - 1, y - 1, x + 101, y + 9, 0xFF000000);
-            gui.fill(x, y, x + 100, y + 8, 0xFF333333);
-            gui.fill(x, y, x + filled, y + 8, OrbRenderer.argb(VortexOrb.clientColor));
-            gui.drawString(mc.font, Component.translatable("vortexorb.energy", filled), x, y - 12, 0xFFFFFFFF);
+            int x = 12;
+            int panelY = gui.guiHeight() - 34;
+            int panelWidth = 112;
+            int panelHeight = 28;
+            int energy = Mth.clamp(Math.round(VortexOrb.clientEnergy), 0, 100);
+            int orbColor = OrbRenderer.argb(VortexOrb.clientColor);
+
+            // Compact dark glass panel with a subtle frame.
+            gui.fill(x - 1, panelY - 1, x + panelWidth + 1, panelY + panelHeight + 1, 0x99070D18);
+            gui.fill(x, panelY, x + panelWidth, panelY + panelHeight, 0xCC111C2B);
+            gui.fill(x + 4, panelY + 4, x + panelWidth - 4, panelY + 5, 0x553D536B);
+            gui.drawString(mc.font, Component.literal("✦"), x + 5, panelY + 7, orbColor, false);
+            gui.drawString(mc.font, Component.literal("ENERGY"), x + 17, panelY + 4, 0xFFE2EDF8, false);
+            String value = energy + "/100";
+            gui.drawString(mc.font, value, x + panelWidth - 5 - mc.font.width(value),
+                    panelY + 4, 0xFFFFFFFF, false);
+
+            // Five separate 20-point cells; each cell fills proportionally.
+            int segmentY = panelY + 17;
+            int segmentWidth = 19;
+            int segmentGap = 2;
+            int segmentHeight = 7;
+            for (int i = 0; i < 5; i++) {
+                int sx = x + 5 + i * (segmentWidth + segmentGap);
+                int pointsInSegment = Mth.clamp(energy - i * 20, 0, 20);
+                int fillWidth = Math.round(segmentWidth * pointsInSegment / 20.0F);
+                gui.fill(sx, segmentY, sx + segmentWidth, segmentY + segmentHeight, 0xFF263548);
+                if (fillWidth > 0) {
+                    gui.fill(sx, segmentY, sx + fillWidth, segmentY + segmentHeight, orbColor);
+                    gui.fill(sx, segmentY, sx + fillWidth, segmentY + 1, 0x99FFFFFF);
+                }
+                gui.fill(sx, segmentY + segmentHeight, sx + segmentWidth, segmentY + segmentHeight + 1,
+                        0x553D536B);
+            }
         });
 
         NeoForge.EVENT_BUS.addListener((RenderHandEvent e) -> {
