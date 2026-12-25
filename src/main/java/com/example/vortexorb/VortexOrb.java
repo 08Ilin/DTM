@@ -144,6 +144,13 @@ public class VortexOrb {
                 || !(event.getSource().getDirectEntity() instanceof ServerPlayer player)
                 || !ACTIVE.contains(player.getUUID())) return;
 
+        // Never allow an orb attack to trigger while the main hand holds an item.
+        if (!player.getMainHandItem().isEmpty()) {
+            ACTIVATION_REFUND.remove(player.getUUID());
+            turnOff(player);
+            return;
+        }
+
         long now = player.level().getGameTime();
         long lastHit = LAST_HIT.getOrDefault(player.getUUID(), Long.MIN_VALUE);
         if (lastHit != Long.MIN_VALUE && now - lastHit < Config.COOLDOWN_TICKS.get()) {
