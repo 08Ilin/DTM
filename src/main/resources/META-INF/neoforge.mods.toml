@@ -5,7 +5,7 @@ license="MIT"
 modId="vortexorb"
 version="1.2.0"
 displayName="Vortex Orb"
-description="Vortex orb power: toggle an energy orb that empowers your next attack with AoE, per-color effects and a vortex pull."
+description="Vortex orb power with a customizable cosmetic color palette, energy attacks and vortex pull."
 [[dependencies.vortexorb]]
 modId="neoforge"
 type="required"
