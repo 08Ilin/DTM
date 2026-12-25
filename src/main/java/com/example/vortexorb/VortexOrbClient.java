@@ -181,7 +181,7 @@ public class VortexOrbClient {
             // Move the orb slightly out from the palm to avoid clipping into the arm.
             pose.translate(0.0F, 0.0F, -0.25F);
             float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
-            float scale = casting ? 0.035F + 0.125F * Mth.clamp(progress, 0.0F, 1.0F) : 0.16F;
+            float scale = casting ? 0.035F + 0.155F * Mth.clamp(progress, 0.0F, 1.0F) : 0.19F;
             OrbRenderer.render(pose, e.getMultiBufferSource(),
                     player.tickCount, scale, color);
             pose.popPose();
