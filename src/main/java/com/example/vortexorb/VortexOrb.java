@@ -217,6 +217,9 @@ public class VortexOrb {
             if (ACTIVE.remove(id)) {
                 player.serverLevel().playSound(null, player.blockPosition(),
                         SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.5F, 1.3F);
+            } else if (player.getMainHandItem().is(ModItems.COLOR_PALETTE.get())
+                    || player.getOffhandItem().is(ModItems.COLOR_PALETTE.get())) {
+                player.displayClientMessage(Component.translatable("vortexorb.palette_hands"), true);
             } else if (energy(player) >= Config.HIT_COST.get()) {
                 ENERGY.put(id, energy(player) - Config.HIT_COST.get());
                 ACTIVE.add(id);
