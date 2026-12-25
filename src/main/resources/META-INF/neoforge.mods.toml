@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="MIT"
 [[mods]]
 modId="vortexorb"
-version="1.1.0"
+version="1.2.0"
 displayName="Vortex Orb"
 description="Vortex orb power: toggle an energy orb that empowers your next attack with AoE, per-color effects and a vortex pull."
 [[dependencies.vortexorb]]
