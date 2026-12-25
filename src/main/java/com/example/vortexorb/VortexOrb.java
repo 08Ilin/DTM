@@ -76,7 +76,7 @@ public class VortexOrb {
     }
 
     private static int color(ServerPlayer player) {
-        return COLOR.getOrDefault(player.getUUID(), 0);
+        return COLOR.getOrDefault(player.getUUID(), player.getPersistentData().getInt("vortexorb_color"));
     }
 
     private static float energy(ServerPlayer player) {
@@ -186,6 +186,7 @@ public class VortexOrb {
             ServerPlayer player = (ServerPlayer) context.player();
             int selected = Math.max(0, Math.min(COLORS - 1, packet.color()));
             COLOR.put(player.getUUID(), selected);
+            player.getPersistentData().putInt("vortexorb_color", selected);
             player.displayClientMessage(Component.translatable("vortexorb.color." + selected), true);
             player.serverLevel().playSound(null, player.blockPosition(),
                     SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.5F, 1.5F);
