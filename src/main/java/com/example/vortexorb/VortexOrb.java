@@ -138,7 +138,8 @@ public class VortexOrb {
                 || !ACTIVE.contains(player.getUUID())) return;
 
         long now = player.level().getGameTime();
-        if (now - LAST_HIT.getOrDefault(player.getUUID(), Long.MIN_VALUE) < Config.COOLDOWN_TICKS.get()) {
+        long lastHit = LAST_HIT.getOrDefault(player.getUUID(), Long.MIN_VALUE);
+        if (lastHit != Long.MIN_VALUE && now - lastHit < Config.COOLDOWN_TICKS.get()) {
             return;
         }
         LAST_HIT.put(player.getUUID(), now);
