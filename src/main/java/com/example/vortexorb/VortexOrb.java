@@ -15,6 +15,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModConfig;
+import net.neoforged.fml.DistExecutor;
+import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.ModLoadingContext;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
@@ -167,6 +169,8 @@ public class VortexOrb {
 
     private void registerPackets(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("3");
+        registrar.playToClient(Packets.OpenColorScreen.TYPE, Packets.OpenColorScreen.CODEC,
+                (packet, context) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientScreenHelper.openColorScreen()));
         registrar.playToServer(Packets.ToggleOrb.TYPE, Packets.ToggleOrb.CODEC, (packet, context) -> {
             ServerPlayer player = (ServerPlayer) context.player();
             UUID id = player.getUUID();

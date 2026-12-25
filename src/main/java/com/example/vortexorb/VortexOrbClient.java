@@ -15,7 +15,6 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.lwjgl.glfw.GLFW;
 
 @Mod(value = VortexOrb.ID, dist = Dist.CLIENT)
@@ -25,7 +24,6 @@ public class VortexOrbClient {
 
     public VortexOrbClient(IEventBus modBus) {
         modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(KEY));
-        modBus.addListener(this::registerClientPackets);
 
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             while (KEY.consumeClick()) {
@@ -83,9 +81,4 @@ public class VortexOrbClient {
         });
     }
 
-    private void registerClientPackets(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("3");
-        registrar.playToClient(Packets.OpenColorScreen.TYPE, Packets.OpenColorScreen.CODEC,
-                (packet, context) -> Minecraft.getInstance().setScreen(new ColorSelectScreen()));
-    }
 }
