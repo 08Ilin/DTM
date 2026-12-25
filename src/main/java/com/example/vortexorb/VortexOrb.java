@@ -40,6 +40,7 @@ public class VortexOrb {
     private static final Map<UUID, Float> ENERGY = new HashMap<>();
     private static final Map<UUID, Integer> COLOR = new HashMap<>();
     private static final Map<UUID, Long> LAST_HIT = new HashMap<>();
+    private static final Map<UUID, Float> ACTIVATION_REFUND = new HashMap<>();
 
     public static final Map<Integer, Integer> VISIBLE = new HashMap<>();
     public static float clientEnergy = MAX_ENERGY;
@@ -69,6 +70,7 @@ public class VortexOrb {
             ENERGY.remove(id);
             COLOR.remove(id);
             LAST_HIT.remove(id);
+            ACTIVATION_REFUND.remove(id);
         });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent e) -> {
             ENERGY.remove(e.getEntity().getUUID());
@@ -149,8 +151,18 @@ public class VortexOrb {
         }
         LAST_HIT.put(player.getUUID(), now);
 
-        // The orb is consumed by the first successful hit.
+        // The orb is consumed by the first successful hit; activation is not refunded.
+        ACTIVATION_REFUND.remove(player.getUUID());
         turnOff(player);
+
+        // A falling smash launches the attacker upward, similar to a mace smash.
+        if (player.fallDistance > 1.5F && player.getDeltaMovement().y < 0.0D) {
+            double launch = 0.85D + Math.min(player.fallDistance * 0.04D, 0.75D);
+            player.setDeltaMovement(player.getDeltaMovement().x, launch, player.getDeltaMovement().z);
+            player.fallDistance = 0.0F;
+            player.setOnGround(false);
+            player.hurtMarked = true;
+        }
 
         LivingEntity target = event.getEntity();
         float damage = Config.DAMAGE.get().floatValue();
@@ -214,13 +226,18 @@ public class VortexOrb {
             ServerPlayer player = (ServerPlayer) context.player();
             UUID id = player.getUUID();
             if (ACTIVE.remove(id)) {
+                float refund = ACTIVATION_REFUND.getOrDefault(id, 0.0F);
+                ENERGY.put(id, Math.min(MAX_ENERGY, energy(player) + refund));
+                ACTIVATION_REFUND.remove(id);
                 player.serverLevel().playSound(null, player.blockPosition(),
                         SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.5F, 1.3F);
-            } else if (player.getMainHandItem().is(ModItems.COLOR_PALETTE.get())
-                    || player.getOffhandItem().is(ModItems.COLOR_PALETTE.get())) {
+            } else if (!player.getMainHandItem().isEmpty()) {
                 player.displayClientMessage(Component.translatable("vortexorb.palette_hands"), true);
-            } else if (energy(player) >= Config.HIT_COST.get()) {
-                ENERGY.put(id, energy(player) - Config.HIT_COST.get());
+            } else if (player.getMainHandItem().isEmpty()
+                    && energy(player) >= Config.HIT_COST.get()) {
+                float activationCost = Config.HIT_COST.get().floatValue();
+                ENERGY.put(id, Math.max(0.0F, energy(player) - activationCost));
+                ACTIVATION_REFUND.put(id, activationCost);
                 ACTIVE.add(id);
                 player.serverLevel().playSound(null, player.blockPosition(),
                         SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.5F, 1.3F);
