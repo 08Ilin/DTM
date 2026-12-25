@@ -11,20 +11,23 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageTypes;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModConfig;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.ModLoadingContext;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.minecraft.world.item.CreativeModeTabs;
 
 @Mod(VortexOrb.ID)
 public class VortexOrb {
@@ -33,19 +36,25 @@ public class VortexOrb {
     public static final float MAX_ENERGY = 100;
     public static final int COLORS = 6;
 
-    // сервер
     private static final Set<UUID> ACTIVE = new HashSet<>();
     private static final Map<UUID, Float> ENERGY = new HashMap<>();
     private static final Map<UUID, Integer> COLOR = new HashMap<>();
     private static final Map<UUID, Long> LAST_HIT = new HashMap<>();
-    // клиент: id игрока -> цвет его сферы, плюс своя энергия и цвет
+
     public static final Map<Integer, Integer> VISIBLE = new HashMap<>();
     public static float clientEnergy = MAX_ENERGY;
     public static int clientColor = 0;
 
     public VortexOrb(IEventBus modBus) {
         ModLoadingContext.get().getActiveContainer().registerConfig(ModConfig.Type.SERVER, Config.SPEC);
+        ModItems.ITEMS.register(modBus);
         modBus.addListener(this::registerPackets);
+        modBus.addListener((BuildCreativeModeTabContentsEvent event) -> {
+            if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+                event.accept(ModItems.COLOR_PALETTE);
+            }
+        });
+
         NeoForge.EVENT_BUS.addListener(this::onHit);
         NeoForge.EVENT_BUS.addListener(this::onTick);
         NeoForge.EVENT_BUS.addListener((PlayerEvent.StartTracking e) -> {
@@ -70,7 +79,7 @@ public class VortexOrb {
     }
 
     private static int color(ServerPlayer player) {
-        return COLOR.getOrDefault(player.getUUID(), 0);
+        return COLOR.getOrDefault(player.getUUID(), player.getPersistentData().getInt("vortexorb_color"));
     }
 
     private static float energy(ServerPlayer player) {
@@ -95,7 +104,6 @@ public class VortexOrb {
         ENERGY.put(player.getUUID(), value);
         if (active && value <= 0) turnOff(player);
         if (active) {
-            // амбиент-частицы вокруг игрока со сферой
             if (player.tickCount % 8 == 0) {
                 player.serverLevel().sendParticles(ParticleTypes.END_ROD,
                         player.getX(), player.getY() + 1.0, player.getZ(), 2, 0.35, 0.4, 0.35, 0.01);
@@ -107,7 +115,6 @@ public class VortexOrb {
         }
     }
 
-    /** Вихрь слегка втягивает мобов к игроку. */
     private static void pullNearby(ServerPlayer player) {
         double radius = Config.RADIUS.get();
         double strength = Config.PULL_STRENGTH.get();
@@ -120,7 +127,7 @@ public class VortexOrb {
             double dz = player.getZ() - mob.getZ();
             double dist = Math.sqrt(dx * dx + dz * dz);
             if (dist < 0.1) continue;
-            mob.addDeltaMovement(dx / dist * strength, 0.02, dz / dist * strength);
+            mob.addDeltaMovement(new Vec3(dx / dist * strength, 0.02, dz / dist * strength));
             mob.hurtMarked = true;
         }
     }
@@ -131,70 +138,78 @@ public class VortexOrb {
                 || !ACTIVE.contains(player.getUUID())) return;
 
         long now = player.level().getGameTime();
-        if (now - LAST_HIT.getOrDefault(player.getUUID(), Long.MIN_VALUE) < Config.COOLDOWN_TICKS.get()) {
-            return; // перезарядка: обычный удар, сфера не тратится
+        long lastHit = LAST_HIT.getOrDefault(player.getUUID(), Long.MIN_VALUE);
+        if (lastHit != Long.MIN_VALUE && now - lastHit < Config.COOLDOWN_TICKS.get()) {
+            return;
         }
         LAST_HIT.put(player.getUUID(), now);
 
-        int orbColor = color(player);
-        // сначала выключаем сферу, чтобы удар не сработал дважды
+        // The orb is consumed by the first successful hit.
         turnOff(player);
         ENERGY.put(player.getUUID(), Math.max(0, energy(player) - Config.HIT_COST.get()));
-        float damage = Config.DAMAGE.get().floatValue();
-        event.setAmount(damage);
 
         LivingEntity target = event.getEntity();
+        float damage = Config.DAMAGE.get().floatValue();
+        // The directly hit target receives the normal hit event exactly once.
+        event.setAmount(damage);
+
         double radius = Config.RADIUS.get();
         var around = player.serverLevel().getEntitiesOfClass(LivingEntity.class,
                 target.getBoundingBox().inflate(radius),
-                e -> e != target && !(e instanceof Player) && e.distanceTo(target) <= radius);
+                e -> e != player && e != target && e.isAlive()
+                        && e.distanceTo(target) <= radius);
+
+        // Splash damage affects every living entity in range, including other players,
+        // while explicitly excluding the player who triggered the orb.
         for (LivingEntity other : around) {
             other.hurt(player.damageSources().indirectMagic(player, player), damage);
-            other.knockback(2.0, target.getX() - other.getX(), target.getZ() - other.getZ());
+            double dx = other.getX() - target.getX();
+            double dz = other.getZ() - target.getZ();
+            other.knockback(1.8, -dx, -dz);
+            other.hurtMarked = true;
         }
         target.knockback(2.5, player.getX() - target.getX(), player.getZ() - target.getZ());
 
-        if (Config.COLOR_EFFECTS.get()) {
-            applyColorEffect(target, orbColor, player);
-        }
+        // A compact vortex burst: central flash, expanding dust ring and three
+        // spiralling streams of energy around the impact point.
+        double cx = target.getX();
+        double cy = target.getY() + target.getBbHeight() * 0.5;
+        double cz = target.getZ();
+        var level = player.serverLevel();
+        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy, cz, 1, 0, 0, 0, 0);
+        level.sendParticles(ParticleTypes.CLOUD, cx, cy, cz, 90, 0.65, 0.45, 0.65, 0.22);
+        level.sendParticles(ParticleTypes.CRIT, cx, cy, cz, 55, 0.8, 0.7, 0.8, 0.28);
+        level.sendParticles(ParticleTypes.END_ROD, cx, cy, cz, 35, 0.55, 0.65, 0.55, 0.12);
 
-        double y = target.getY() + target.getBbHeight() / 2;
-        player.serverLevel().sendParticles(ParticleTypes.EXPLOSION_EMITTER,
-                target.getX(), y, target.getZ(), 1, 0, 0, 0, 0);
-        player.serverLevel().sendParticles(ParticleTypes.CLOUD,
-                target.getX(), y, target.getZ(), 150, 0.5, 0.5, 0.5, 0.6);
-        player.serverLevel().playSound(null, target.blockPosition(),
-                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 1.2F);
-    }
-
-    /** Дополнительный эффект в зависимости от цвета сферы. */
-    private static void applyColorEffect(LivingEntity target, int color, ServerPlayer player) {
-        switch (color) {
-            case 1 -> target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 2)); // замедление
-            case 2 -> { // подброс вверх
-                target.addDeltaMovement(0, 0.9, 0);
-                target.hurtMarked = true;
+        for (int arm = 0; arm < 3; arm++) {
+            for (int step = 0; step < 18; step++) {
+                double t = step / 17.0;
+                double angle = t * Math.PI * 4.0 + arm * (Math.PI * 2.0 / 3.0);
+                double ring = 0.35 + t * radius * 0.72;
+                double px = cx + Math.cos(angle) * ring;
+                double pz = cz + Math.sin(angle) * ring;
+                double py = cy + Math.sin(angle * 1.5 + arm) * (0.25 + t * 0.65);
+                level.sendParticles(ParticleTypes.END_ROD, px, py, pz, 1, 0.015, 0.025, 0.015, 0.015);
+                if (step % 3 == 0) {
+                    level.sendParticles(ParticleTypes.CLOUD, px, py, pz, 1, 0.04, 0.025, 0.04, 0.025);
+                }
             }
-            case 3 -> target.setRemainingFireTicks(160); // поджог 8 секунд
-            case 4 -> target.addEffect(new MobEffectInstance(MobEffects.GLOWING, 200, 0)); // свечение
-            case 5 -> target.knockback(1.5, // белый: дополнительный сильный отброс
-                    player.getX() - target.getX(), player.getZ() - target.getZ());
-            default -> { }
         }
+
+        level.playSound(null, target.blockPosition(),
+                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.25F, 0.75F);
+        level.playSound(null, target.blockPosition(),
+                SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.8F, 0.65F);
     }
 
     private void registerPackets(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("2");
-        registrar.playToServer(Packets.Action.TYPE, Packets.Action.CODEC, (packet, context) -> {
+        var registrar = event.registrar("3");
+        registrar.playToClient(Packets.OpenColorScreen.TYPE, Packets.OpenColorScreen.CODEC,
+                (packet, context) -> { if (FMLEnvironment.dist == Dist.CLIENT) ClientScreenHelper.openColorScreen(); });
+        registrar.playToServer(Packets.ToggleOrb.TYPE, Packets.ToggleOrb.CODEC, (packet, context) -> {
             ServerPlayer player = (ServerPlayer) context.player();
             UUID id = player.getUUID();
-            if (packet.changeColor()) {
-                int next = (color(player) + 1) % COLORS;
-                COLOR.put(id, next);
-                player.displayClientMessage(Component.translatable("vortexorb.color." + next), true);
-                player.serverLevel().playSound(null, player.blockPosition(),
-                        SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.5F, 1.5F);
-            } else if (ACTIVE.remove(id)) {
+            if (ACTIVE.remove(id)) {
                 player.serverLevel().playSound(null, player.blockPosition(),
                         SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.5F, 1.3F);
             } else if (energy(player) >= Config.HIT_COST.get()) {
@@ -204,6 +219,16 @@ public class VortexOrb {
             } else {
                 player.displayClientMessage(Component.translatable("vortexorb.no_energy"), true);
             }
+            sendSync(player);
+        });
+        registrar.playToServer(Packets.SelectColor.TYPE, Packets.SelectColor.CODEC, (packet, context) -> {
+            ServerPlayer player = (ServerPlayer) context.player();
+            int selected = Math.max(0, Math.min(COLORS - 1, packet.color()));
+            COLOR.put(player.getUUID(), selected);
+            player.getPersistentData().putInt("vortexorb_color", selected);
+            player.displayClientMessage(Component.translatable("vortexorb.color." + selected), true);
+            player.serverLevel().playSound(null, player.blockPosition(),
+                    SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.5F, 1.5F);
             sendSync(player);
         });
         registrar.playToClient(Packets.Sync.TYPE, Packets.Sync.CODEC, (packet, context) -> {

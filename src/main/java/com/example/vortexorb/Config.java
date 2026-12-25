@@ -14,7 +14,6 @@ public final class Config {
     public static final ModConfigSpec.IntValue COOLDOWN_TICKS;
     public static final ModConfigSpec.BooleanValue PULL;
     public static final ModConfigSpec.DoubleValue PULL_STRENGTH;
-    public static final ModConfigSpec.BooleanValue COLOR_EFFECTS;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -30,17 +29,12 @@ public final class Config {
                 .defineInRange("drainPerSecond", 5, 0, 100);
         REGEN = b.comment("Восстановление энергии в секунду")
                 .defineInRange("regenPerSecond", 10, 0, 100);
-        COOLDOWN_TICKS = b.comment("Перезарядка между ударами сферой в тиках (20 = 1 секунда).\n"
-                        + "Пока идёт перезарядка, удар остаётся обычным ударом кулаком.")
+        COOLDOWN_TICKS = b.comment("Перезарядка между ударами сферой в тиках (20 = 1 секунда).")
                 .defineInRange("cooldownTicks", 30, 0, 2400);
         PULL = b.comment("Вихрь втягивает мобов к игроку, пока сфера активна")
                 .define("pull", true);
         PULL_STRENGTH = b.comment("Сила притяжения мобов (0.01 - слабо, 0.1 - сильно)")
                 .defineInRange("pullStrength", 0.02D, 0.0D, 0.2D);
-        COLOR_EFFECTS = b.comment("Цвет сферы даёт дополнительный эффект на цель:\n"
-                        + "голубой - без эффекта, тёмно-синий - замедление, фиолетовый - подброс,\n"
-                        + "красный - поджог, жёлтый - свечение, белый - сильный отброс")
-                .define("colorEffects", true);
         b.pop();
 
         SPEC = b.build();

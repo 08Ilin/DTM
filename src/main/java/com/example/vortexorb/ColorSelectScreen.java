@@ -1,0 +1,47 @@
+package com.example.vortexorb;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+public class ColorSelectScreen extends Screen {
+    public ColorSelectScreen() {
+        super(Component.translatable("screen.vortexorb.palette.title"));
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        int left = this.width / 2 - 102;
+        int top = this.height / 2 - 42;
+
+        for (int i = 0; i < VortexOrb.COLORS; i++) {
+            final int color = i;
+            int column = i % 2;
+            int row = i / 2;
+            Component label = Component.translatable("vortexorb.color." + i);
+            if (i == VortexOrb.clientColor) {
+                label = Component.literal("✓ ").append(label);
+            }
+            this.addRenderableWidget(Button.builder(label, button -> {
+                PacketDistributor.sendToServer(new Packets.SelectColor(color));
+                Minecraft.getInstance().setScreen(null);
+            }).bounds(left + column * 104, top + row * 24, 100, 20).build());
+        }
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        this.renderBackground(graphics, mouseX, mouseY, partialTick);
+        graphics.drawCenteredString(this.font, this.title, this.width / 2, this.height / 2 - 62, 0xFFFFFF);
+        super.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}
