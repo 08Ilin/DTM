@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
@@ -162,12 +163,15 @@ public class VortexOrbClient {
             if (color == null && !casting) return;
             if (color == null) color = VortexOrb.clientColor;
 
+            var entityRenderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player);
+            if (!(entityRenderer instanceof PlayerRenderer playerRenderer)) return;
+
             PoseStack pose = e.getPoseStack();
             pose.pushPose();
+            // RenderArmEvent is fired before the arm model is drawn. Apply the actual
+            // model arm transform first, then the same held-item transform vanilla uses.
+            playerRenderer.getModel().translateToHand(e.getArm(), pose);
             applyHeldItemTransform(pose, e.getArm());
-            // Move upward along the held-item's local depth axis so the orb sits in
-            // the palm instead of hanging below the wrist.
-            pose.translate(0.0F, 0.0F, 0.34F);
             float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
             float scale = casting ? 0.035F + 0.125F * Mth.clamp(progress, 0.0F, 1.0F) : 0.16F;
             OrbRenderer.render(pose, e.getMultiBufferSource(),
@@ -183,10 +187,11 @@ public class VortexOrbClient {
             if (color == null || player.isInvisible()) return;
 
             var model = e.getRenderer().getModel();
-            var arm = player.getMainArm() == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
             PoseStack pose = e.getPoseStack();
             pose.pushPose();
-            arm.translateAndRotate(pose);
+            // Use ArmedModel's vanilla hand anchor; direct ModelPart transforms omit
+            // the model's hand offset and can leave the orb around the torso.
+            model.translateToHand(player.getMainArm(), pose);
             applyHeldItemTransform(pose, player.getMainArm());
             OrbRenderer.render(pose, e.getMultiBufferSource(),
                     player.tickCount + e.getPartialTick(), 0.12F, color);
