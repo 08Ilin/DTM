@@ -7,24 +7,25 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import org.joml.Matrix4f;
 
-/** Модель из кубиков: ядро и три вращающихся кольца. Текстуры не нужны. */
+/** Модель из кубиков: шар и три вращающихся кольца. Текстуры не нужны. */
 public final class OrbRenderer {
     public static void render(PoseStack pose, MultiBufferSource buffers, float time, float size) {
         VertexConsumer out = buffers.getBuffer(RenderType.lightning());
 
-        // пульсирующее ядро
+        // пульсирующее ядро-шар: яркая середина и мягкая оболочка
         float pulse = 1 + 0.08F * (float) Math.sin(time * 0.6F);
-        for (int i = 0; i < 3; i++) {
-            pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(time * 17 + i * 30));
-            pose.mulPose(Axis.XP.rotationDegrees(time * 11 + i * 30));
-            cube(pose.last().pose(), out, size * 0.45F * pulse, 120, 255, 170, 90);
-            pose.popPose();
-        }
+        Matrix4f core = pose.last().pose();
+        sphere(core, out, size * 0.35F * pulse, 210, 255, 225, 150);
+        sphere(core, out, size * 0.55F * pulse, 120, 255, 170, 80);
+        sphere(core, out, size * 0.70F * pulse, 60, 230, 140, 40);
 
         // кольца
         for (int ring = 0; ring < 3; ring++) {
             pose.pushPose();
+            // вся дуга облетает шар, каждая со своей скоростью и направлением
+            float speed = (ring == 1 ? -1 : 1) * (9 + ring * 3);
+            pose.mulPose(Axis.YP.rotationDegrees(time * speed));
+            pose.mulPose(Axis.XP.rotationDegrees(time * speed * 0.7F));
             pose.mulPose(Axis.ZP.rotationDegrees(ring * 60));
             pose.mulPose(Axis.XP.rotationDegrees(35 + ring * 25));
             pose.mulPose(Axis.YP.rotationDegrees(time * (22 + ring * 7)));
@@ -37,6 +38,32 @@ public final class OrbRenderer {
             }
             pose.popPose();
         }
+    }
+
+    private static void sphere(Matrix4f m, VertexConsumer out, float radius, int r, int g, int b, int a) {
+        int rows = 12, cols = 18;
+        for (int i = 0; i < rows; i++) {
+            for (int j = 0; j < cols; j++) {
+                float[][] q = {
+                    point(radius, i, j, rows, cols), point(radius, i + 1, j, rows, cols),
+                    point(radius, i + 1, j + 1, rows, cols), point(radius, i, j + 1, rows, cols)
+                };
+                // обе стороны грани, чтобы шар был виден при любом порядке вершин
+                for (int k : new int[] {0, 1, 2, 3, 3, 2, 1, 0}) {
+                    out.addVertex(m, q[k][0], q[k][1], q[k][2]).setColor(r, g, b, a);
+                }
+            }
+        }
+    }
+
+    private static float[] point(float radius, int i, int j, int rows, int cols) {
+        double lat = Math.PI * i / rows;
+        double lon = 2 * Math.PI * j / cols;
+        return new float[] {
+            (float) (radius * Math.sin(lat) * Math.cos(lon)),
+            (float) (radius * Math.cos(lat)),
+            (float) (radius * Math.sin(lat) * Math.sin(lon))
+        };
     }
 
     private static void cube(Matrix4f m, VertexConsumer out, float h, int r, int g, int b, int a) {
