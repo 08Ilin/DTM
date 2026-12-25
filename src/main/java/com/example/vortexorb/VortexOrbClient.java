@@ -21,6 +21,7 @@ import com.zigythebird.playeranim.api.PlayerAnimationAccess;
 import com.zigythebird.playeranim.animation.PlayerAnimationController;
 import com.zigythebird.playeranim.api.PlayerAnimationFactory;
 import com.zigythebird.playeranimcore.api.firstPerson.FirstPersonMode;
+import com.zigythebird.playeranimcore.api.firstPerson.FirstPersonConfiguration;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import com.zigythebird.playeranimcore.enums.PlayState;
 
@@ -58,6 +59,8 @@ public class VortexOrbClient {
                             PlayerAnimationController controller = new PlayerAnimationController(
                                     player, (animationController, state, setter) -> PlayState.STOP);
                             controller.setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL);
+                            // PAL hides both arms by default in first person; explicitly enable them.
+                            controller.setFirstPersonConfiguration(new FirstPersonConfiguration(true, true, true, true));
                             controller.setFirstPersonTransitionLength(4);
                             return controller;
                         }
@@ -163,16 +166,17 @@ public class VortexOrbClient {
 
         NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Post e) -> {
             var player = e.getEntity();
-            if (!VortexOrb.VISIBLE.containsKey(player.getId()) || player.isInvisible()) return;
-            float side = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? -1 : 1;
-            float yaw = Mth.rotLerp(e.getPartialTick(), player.yBodyRotO, player.yBodyRot);
+            Integer color = VortexOrb.VISIBLE.get(player.getId());
+            if (color == null || player.isInvisible()) return;
+
+            // Attach the orb to the animated main-hand model part, so it follows PAL's arm pose.
+            var model = e.getRenderer().getModel();
+            var arm = player.getMainArm() == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
             PoseStack pose = e.getPoseStack();
             pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(-yaw));
-            // Keep the orb centered on the active hand instead of floating beside the torso.
-            pose.translate(0.34F * side, 0.55F, -0.02F);
-            OrbRenderer.render(pose, e.getMultiBufferSource(), player.tickCount + e.getPartialTick(), 0.22F,
-                    VortexOrb.VISIBLE.get(player.getId()));
+            arm.translateAndRotate(pose);
+            pose.translate(0.0F, 0.68F, -0.015F);
+            OrbRenderer.render(pose, e.getMultiBufferSource(), player.tickCount + e.getPartialTick(), 0.22F, color);
             pose.popPose();
         });
     }
