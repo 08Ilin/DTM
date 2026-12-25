@@ -121,11 +121,11 @@ public class VortexOrbClient {
                 float side = e.getHand() == InteractionHand.MAIN_HAND
                         ? (player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1)
                         : (player.getMainArm() == HumanoidArm.RIGHT ? -1 : 1);
-                // Bring both forearms inward and down, crossing them in front of the chest.
-                pose.translate(-0.22F * side * progress, -0.24F * progress, -0.12F * progress);
-                pose.mulPose(Axis.XP.rotationDegrees(-52.0F * progress));
-                pose.mulPose(Axis.YP.rotationDegrees(-side * 18.0F * progress));
-                pose.mulPose(Axis.ZP.rotationDegrees(-side * 48.0F * progress));
+                // Bring both hands forward into the camera view, then cross them without dropping them below the frame.
+                pose.translate(-0.18F * side * progress, 0.08F * progress, -0.42F * progress);
+                pose.mulPose(Axis.XP.rotationDegrees(-30.0F * progress));
+                pose.mulPose(Axis.YP.rotationDegrees(-side * 14.0F * progress));
+                pose.mulPose(Axis.ZP.rotationDegrees(-side * 38.0F * progress));
             }
             if (e.getHand() != InteractionHand.MAIN_HAND) return;
             float side = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
@@ -156,13 +156,13 @@ public class VortexOrbClient {
             });
             float elapsed = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
             float progress = elapsed * elapsed * (3.0F - 2.0F * elapsed);
-            // Swing both arms forward, inward, then down into a crossed-forearm casting pose.
-            model.rightArm.xRot -= 1.15F * progress;
-            model.rightArm.yRot -= 0.48F * progress;
-            model.rightArm.zRot -= 0.82F * progress;
-            model.leftArm.xRot -= 1.15F * progress;
-            model.leftArm.yRot += 0.48F * progress;
-            model.leftArm.zRot += 0.82F * progress;
+            // Raise both arms forward into a clearly visible crossed-forearm pose.
+            model.rightArm.xRot += 1.25F * progress;
+            model.rightArm.yRot -= 0.30F * progress;
+            model.rightArm.zRot -= 0.55F * progress;
+            model.leftArm.xRot += 1.25F * progress;
+            model.leftArm.yRot += 0.30F * progress;
+            model.leftArm.zRot += 0.55F * progress;
         });
         NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Post e) -> {
             float[] pose = PLAYER_ARM_POSES.remove(e.getEntity().getId());
