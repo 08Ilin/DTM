@@ -28,7 +28,7 @@ public final class OrbRenderer {
         VertexConsumer out = buffers.getBuffer(RenderType.lightning());
         int[] c = COLORS[color];
 
-        float pulse = 1 + 0.09F * (float) Math.sin(time * 0.75F);
+        float pulse = 1 + 0.025F * (float) Math.sin(time * 0.75F);
         Matrix4f core = pose.last().pose();
 
         // Более крупное цветное ядро: насыщенный внешний слой и яркий градиент к центру.
@@ -51,8 +51,8 @@ public final class OrbRenderer {
             pose.mulPose(Axis.YP.rotationDegrees(i * 45.0F + time * speed * 0.45F));
             pose.mulPose(Axis.XP.rotationDegrees(i * 47.0F + time * direction * 4.2F));
             pose.mulPose(Axis.YP.rotationDegrees(time * speed));
-            float bandRadius = size * (0.82F + 0.14F * breathing);
-            float bandWidth = size * (0.018F + 0.035F * breathing);
+            float bandRadius = size * (0.72F + 0.30F * breathing);
+            float bandWidth = size * (0.025F + 0.060F * breathing);
             stream(pose.last().pose(), out, bandRadius, bandWidth, c, phase, time);
             pose.popPose();
         }
@@ -64,7 +64,7 @@ public final class OrbRenderer {
         int r = (3 * 255 + tint[0]) / 4;
         int g = (3 * 255 + tint[1]) / 4;
         int b = (3 * 255 + tint[2]) / 4;
-        int parts = 40;
+        int parts = 48;
         for (int i = 0; i < parts; i++) {
             float t0 = (float) i / parts;
             float t1 = (float) (i + 1) / parts;
@@ -84,13 +84,14 @@ public final class OrbRenderer {
         double wave = Math.sin(t * Math.PI * 2.0 + phase + time * 0.28F);
         double angle = t * Math.PI * 1.75 + Math.sin(t * Math.PI * 2.0 + phase) * 0.10;
         float envelope = (float) Math.sin(t * Math.PI);
-        float smooth = 0.82F + 0.18F * (float) (0.5 + 0.5 * wave);
-        float radial = radius * (0.94F + 0.035F * (float) Math.sin(t * Math.PI * 2.0 + phase));
+        float smooth = 0.70F + 0.30F * (float) (0.5 + 0.5 * wave);
+        float gust = (float) Math.sin(t * Math.PI * 2.0 + phase + time * 0.18F);
+        float radial = radius * (0.91F + 0.075F * gust);
         return new float[] {
             (float) (radial * Math.cos(angle)),
             (float) (radial * Math.sin(angle)),
             width * envelope * smooth,
-            145 * envelope * smooth
+            205 * envelope * smooth
         };
     }
 
