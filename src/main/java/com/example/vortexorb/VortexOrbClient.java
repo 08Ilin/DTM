@@ -2,12 +2,11 @@ package com.example.vortexorb;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import java.util.HashMap;
-import java.util.Map;
 import net.minecraft.world.entity.HumanoidArm;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -29,7 +28,6 @@ import com.zigythebird.playeranimcore.enums.PlayState;
 public class VortexOrbClient {
     private static int castTicksLeft = 0;
     private static int castTotalTicks = VortexOrb.CAST_TICKS;
-    private static final Map<Integer, float[]> THIRD_PERSON_ARM_PIVOTS = new HashMap<>();
     private static final ResourceLocation CAST_ANIMATION_ID = ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, "cast_cross_arms");
 
     public static void syncCastStatus(int left, int total) {
@@ -48,6 +46,17 @@ public class VortexOrbClient {
     }
     private static final KeyMapping KEY = new KeyMapping("key.vortexorb.toggle",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "key.categories.vortexorb");
+
+    /**
+     * Matches ItemInHandLayer's vanilla held-item transform for 1.21.1:
+     * rotate the hand-held item, then place its origin in the palm.
+     */
+    private static void applyHeldItemTransform(PoseStack pose, HumanoidArm arm) {
+        pose.mulPose(Axis.XP.rotationDegrees(-90.0F));
+        pose.mulPose(Axis.YP.rotationDegrees(180.0F));
+        boolean left = arm == HumanoidArm.LEFT;
+        pose.translate((left ? -1.0F : 1.0F) / 16.0F, 0.125F, -0.625F);
+    }
 
     public VortexOrbClient(IEventBus modBus) {
         modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(KEY));
@@ -142,8 +151,8 @@ public class VortexOrbClient {
             }
         });
 
-        // Render the orb from the actual first-person arm transform. RenderArmEvent
-        // is fired per arm, after the hand pose has been prepared by vanilla/PAL.
+        // First person: RenderArmEvent's pose is already transformed to the active arm.
+        // Apply the same local transform vanilla uses for a held item (block/item-in-hand pose).
         NeoForge.EVENT_BUS.addListener((RenderArmEvent e) -> {
             var player = e.getPlayer();
             if (player != Minecraft.getInstance().player || e.getArm() != player.getMainArm()) return;
@@ -155,54 +164,30 @@ public class VortexOrbClient {
 
             PoseStack pose = e.getPoseStack();
             pose.pushPose();
-            // Local arm coordinates: follow the wrist instead of a camera-fixed offset.
-            pose.translate(0.0F, 0.68F, -0.035F);
+            applyHeldItemTransform(pose, e.getArm());
             float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
             float scale = casting ? 0.025F + 0.105F * Mth.clamp(progress, 0.0F, 1.0F) : 0.13F;
             OrbRenderer.render(pose, e.getMultiBufferSource(),
-                    player.tickCount,
-                    scale, color);
+                    player.tickCount, scale, color);
             pose.popPose();
         });
 
-        // Shift third-person arm pivots slightly forward and down without spreading
-        // them sideways. Save the original pivots so other player animations stay intact.
+        // Third person: anchor to the model's main arm and use vanilla's exact held-item
+        // transform. No camera/world-space offsets: the orb rotates with the wrist.
         NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Pre e) -> {
             var player = e.getEntity();
-            var model = e.getRenderer().getModel();
-            var right = model.rightArm;
-            var left = model.leftArm;
-            THIRD_PERSON_ARM_PIVOTS.put(player.getId(), new float[]{
-                    right.x, right.y, right.z, left.x, left.y, left.z
-            });
-            // Cancel the animation's small outward X offsets, then move both wrists forward/down.
-            right.x += 1.0F;
-            right.y += 1.0F;
-            right.z -= 1.5F;
-            left.x -= 1.0F;
-            left.y += 1.0F;
-            left.z -= 1.5F;
-
             Integer color = VortexOrb.VISIBLE.get(player.getId());
             if (color == null || player.isInvisible()) return;
 
+            var model = e.getRenderer().getModel();
+            var arm = player.getMainArm() == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
             PoseStack pose = e.getPoseStack();
-            var arm = player.getMainArm() == HumanoidArm.RIGHT ? right : left;
             pose.pushPose();
             arm.translateAndRotate(pose);
-            // Wrist-local position, so the orb follows the complete animated arm transform.
-            pose.translate(0.0F, 0.68F, -0.035F);
+            applyHeldItemTransform(pose, player.getMainArm());
             OrbRenderer.render(pose, e.getMultiBufferSource(),
                     player.tickCount + e.getPartialTick(), 0.22F, color);
             pose.popPose();
-        });
-
-        NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Post e) -> {
-            float[] pivots = THIRD_PERSON_ARM_PIVOTS.remove(e.getEntity().getId());
-            if (pivots == null) return;
-            var model = e.getRenderer().getModel();
-            model.rightArm.setPos(pivots[0], pivots[1], pivots[2]);
-            model.leftArm.setPos(pivots[3], pivots[4], pivots[5]);
         });
     }
 
