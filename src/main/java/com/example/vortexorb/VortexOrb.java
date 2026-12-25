@@ -99,9 +99,8 @@ public class VortexOrb {
     private void onTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !player.isAlive()) return;
         boolean active = ACTIVE.contains(player.getUUID());
-        boolean holdingPalette = player.getMainHandItem().is(ModItems.COLOR_PALETTE.get())
-                || player.getOffhandItem().is(ModItems.COLOR_PALETTE.get());
-        if (active && holdingPalette) {
+        boolean holdingMainHandItem = !player.getMainHandItem().isEmpty();
+        if (active && holdingMainHandItem) {
             turnOff(player);
             active = false;
         }
