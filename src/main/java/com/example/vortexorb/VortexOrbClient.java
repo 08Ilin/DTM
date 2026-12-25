@@ -16,22 +16,18 @@ import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.Avatar;
-import net.minecraft.client.player.AbstractClientPlayer;
 import com.zigythebird.playeranim.api.PlayerAnimationAccess;
 import com.zigythebird.playeranim.animation.PlayerAnimationController;
+import com.zigythebird.playeranim.api.PlayerAnimationFactory;
 import com.zigythebird.playeranimcore.api.firstPerson.FirstPersonMode;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import com.zigythebird.playeranimcore.enums.PlayState;
 
 @Mod(value = VortexOrb.ID, dist = Dist.CLIENT)
 public class VortexOrbClient {
     private static int castTicksLeft = 0;
     private static int castTotalTicks = VortexOrb.CAST_TICKS;
-    private static final Map<UUID, PlayerAnimationController> CAST_ANIMATIONS = new HashMap<>();
     private static final ResourceLocation CAST_ANIMATION_ID = ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, "cast_cross_arms");
 
     public static void syncCastStatus(int left, int total) {
@@ -41,8 +37,10 @@ public class VortexOrbClient {
         if (previous <= 0 && castTicksLeft > 0) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null) {
-                PlayerAnimationController controller = CAST_ANIMATIONS.get(mc.player.getUUID());
-                if (controller != null) controller.triggerAnimation(CAST_ANIMATION_ID);
+                Object layer = PlayerAnimationAccess.getPlayerAnimationLayer(mc.player, CAST_ANIMATION_ID);
+                if (layer instanceof PlayerAnimationController controller) {
+                    controller.triggerAnimation(CAST_ANIMATION_ID);
+                }
             }
         }
     }
@@ -52,15 +50,19 @@ public class VortexOrbClient {
     public VortexOrbClient(IEventBus modBus) {
         modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(KEY));
 
-        PlayerAnimationAccess.REGISTER_ANIMATION_EVENT.register((Avatar avatar, com.zigythebird.playeranim.animation.AvatarAnimManager manager) -> {
-            if (!(avatar instanceof AbstractClientPlayer)) return;
-            PlayerAnimationController controller = new PlayerAnimationController(
-                    avatar, (animationController, state, setter) -> PlayState.STOP);
-            controller.setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL);
-            controller.setFirstPersonTransitionLength(4);
-            manager.addAnimLayer(100, controller);
-            CAST_ANIMATIONS.put(avatar.getUUID(), controller);
-        });
+        // PAL requires animation factories to be registered on the client setup work queue on NeoForge.
+        modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(() ->
+                PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(
+                        CAST_ANIMATION_ID, 1500,
+                        player -> {
+                            PlayerAnimationController controller = new PlayerAnimationController(
+                                    player, (animationController, state, setter) -> PlayState.STOP);
+                            controller.setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL);
+                            controller.setFirstPersonTransitionLength(4);
+                            return controller;
+                        }
+                )
+        ));
 
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             while (KEY.consumeClick()) {
@@ -74,7 +76,6 @@ public class VortexOrbClient {
         });
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
             castTicksLeft = 0;
-            CAST_ANIMATIONS.clear();
             VortexOrb.VISIBLE.clear();
             VortexOrb.clientEnergy = VortexOrb.MAX_ENERGY;
             VortexOrb.clientColor = 0;
