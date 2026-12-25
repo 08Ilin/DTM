@@ -6,7 +6,6 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.world.entity.HumanoidArm;
@@ -161,7 +160,7 @@ public class VortexOrbClient {
             float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
             float scale = casting ? 0.025F + 0.105F * Mth.clamp(progress, 0.0F, 1.0F) : 0.13F;
             OrbRenderer.render(pose, e.getMultiBufferSource(),
-                    player.tickCount + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false),
+                    player.tickCount,
                     scale, color);
             pose.popPose();
         });
