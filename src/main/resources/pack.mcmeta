@@ -1,1 +1,6 @@
-{"pack":{"description":"Vortex Orb","pack_format":34}}
+{
+  "pack": {
+    "description": "Vortex Orb resources",
+    "pack_format": 34
+  }
+}

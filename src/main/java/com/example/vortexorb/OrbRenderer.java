@@ -7,7 +7,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import org.joml.Matrix4f;
 
-/** Шар энергии и белые потоки воздуха вокруг него. Текстуры не нужны. */
+/** Шар энергии и потоки воздуха вокруг него. Текстуры не нужны. */
 public final class OrbRenderer {
     // голубой, тёмно-синий, фиолетовый, красный, жёлтый, белый
     private static final int[][] COLORS = {
@@ -31,30 +31,34 @@ public final class OrbRenderer {
         sphere(core, out, size * 0.55F * pulse, c[0], c[1], c[2], 110);
         sphere(core, out, size * 0.70F * pulse, c[0], c[1], c[2], 55);
 
-        // потоки воздуха
+        // потоки воздуха, слегка подкрашенные цветом сферы
         for (int i = 0; i < 7; i++) {
             pose.pushPose();
             float speed = (i % 2 == 0 ? 1 : -1) * (14 + i * 3);
             pose.mulPose(Axis.YP.rotationDegrees(i * 51 + time * speed * 0.4F));
             pose.mulPose(Axis.XP.rotationDegrees(i * 37 + time * 3));
             pose.mulPose(Axis.YP.rotationDegrees(time * speed));
-            stream(pose.last().pose(), out, size * (0.8F + 0.06F * i), size * 0.09F);
+            stream(pose.last().pose(), out, size * (0.8F + 0.06F * i), size * 0.09F, c);
             pose.popPose();
         }
     }
 
     /** Изогнутая лента: прозрачная на концах, плотнее в середине. */
-    private static void stream(Matrix4f m, VertexConsumer out, float radius, float width) {
+    private static void stream(Matrix4f m, VertexConsumer out, float radius, float width, int[] tint) {
+        // в основном белый цвет с лёгким оттенком цвета сферы
+        int r = (3 * 255 + tint[0]) / 4;
+        int g = (3 * 255 + tint[1]) / 4;
+        int b = (3 * 255 + tint[2]) / 4;
         int parts = 20;
         for (int i = 0; i < parts; i++) {
             float[] a = edge(radius, width, (float) i / parts);
-            float[] b = edge(radius, width, (float) (i + 1) / parts);
+            float[] b2 = edge(radius, width, (float) (i + 1) / parts);
             float[][] q = {
                 {a[0], a[2], a[1], a[3]}, {a[0], -a[2], a[1], a[3]},
-                {b[0], -b[2], b[1], b[3]}, {b[0], b[2], b[1], b[3]}
+                {b2[0], -b2[2], b2[1], b2[3]}, {b2[0], b2[2], b2[1], b2[3]}
             };
             for (int k : new int[] {0, 1, 2, 3, 3, 2, 1, 0}) {
-                out.addVertex(m, q[k][0], q[k][1], q[k][2]).setColor(255, 255, 255, (int) q[k][3]);
+                out.addVertex(m, q[k][0], q[k][1], q[k][2]).setColor(r, g, b, (int) q[k][3]);
             }
         }
     }
@@ -93,18 +97,5 @@ public final class OrbRenderer {
             (float) (radius * Math.cos(lat)),
             (float) (radius * Math.sin(lat) * Math.sin(lon))
         };
-    }
-
-    private static void cube(Matrix4f m, VertexConsumer out, float h, int r, int g, int b, int a) {
-        float[][] v = {
-            {-h,-h,-h}, {h,-h,-h}, {h,h,-h}, {-h,h,-h},
-            {-h,-h,h}, {h,-h,h}, {h,h,h}, {-h,h,h}
-        };
-        int[][] faces = {{0,3,2,1}, {4,5,6,7}, {0,1,5,4}, {3,7,6,2}, {0,4,7,3}, {1,2,6,5}};
-        for (int[] face : faces) {
-            for (int i : face) {
-                out.addVertex(m, v[i][0], v[i][1], v[i][2]).setColor(r, g, b, a);
-            }
-        }
     }
 }

@@ -38,16 +38,22 @@ public class VortexOrbClient {
                 if (Minecraft.getInstance().player != null) PacketDistributor.sendToServer(new Packets.Action(true));
             }
         });
-        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> VortexOrb.VISIBLE.clear());
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
+            VortexOrb.VISIBLE.clear();
+            VortexOrb.clientEnergy = VortexOrb.MAX_ENERGY;
+        });
 
         // шкала энергии в левом нижнем углу
         NeoForge.EVENT_BUS.addListener((RenderGuiEvent.Post e) -> {
             var mc = Minecraft.getInstance();
             if (mc.player == null || mc.options.hideGui) return;
+            // показываем полоску, только если сфера активна или энергия не полная
+            if (!VortexOrb.VISIBLE.containsKey(mc.player.getId())
+                    && VortexOrb.clientEnergy >= VortexOrb.MAX_ENERGY) return;
             var gui = e.getGuiGraphics();
             int x = 10;
             int y = gui.guiHeight() - 20;
-            int filled = Math.round(VortexOrb.clientEnergy);
+            int filled = Math.round(VortexOrb.clientEnergy / VortexOrb.MAX_ENERGY * 100.0F);
             gui.fill(x - 1, y - 1, x + 101, y + 9, 0xFF000000);
             gui.fill(x, y, x + 100, y + 8, 0xFF333333);
             gui.fill(x, y, x + filled, y + 8, OrbRenderer.argb(VortexOrb.clientColor));
