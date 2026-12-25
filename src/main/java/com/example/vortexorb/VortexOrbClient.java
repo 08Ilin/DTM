@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -145,7 +146,7 @@ public class VortexOrbClient {
             if (castTicksLeft > 0) {
                 float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
                 pose.pushPose();
-                pose.translate(0.4F * side, -0.25F, -0.8F);
+                pose.translate(0.04F * side, -0.04F, -0.48F);
                 OrbRenderer.render(pose, e.getMultiBufferSource(),
                         player.tickCount + e.getPartialTick(), 0.025F + 0.105F * progress,
                         VortexOrb.clientColor);
@@ -168,7 +169,7 @@ public class VortexOrbClient {
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(-yaw));
             // Keep the orb centered on the active hand instead of floating beside the torso.
-            pose.translate(0.36F * side, 0.53F, -0.08F);
+            pose.translate(0.34F * side, 0.55F, -0.02F);
             OrbRenderer.render(pose, e.getMultiBufferSource(), player.tickCount + e.getPartialTick(), 0.22F,
                     VortexOrb.VISIBLE.get(player.getId()));
             pose.popPose();
