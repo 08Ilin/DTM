@@ -33,8 +33,7 @@ public final class OrbHandLayer extends RenderLayer<AbstractClientPlayer, Player
         pose.mulPose(Axis.YP.rotationDegrees(180.0F));
         boolean left = player.getMainArm() == HumanoidArm.LEFT;
         pose.translate((left ? -1.0F : 1.0F) / 16.0F, 0.125F, -0.625F);
-        // Slightly forward of the palm so the orb does not clip into the hand.
-        pose.translate(0.0F, 0.0F, -0.12F);
+        // Keep the orb centered on the hand axis, anchored directly at the palm.
         OrbRenderer.render(pose, buffers, ageInTicks, 0.12F, color);
         pose.popPose();
     }
