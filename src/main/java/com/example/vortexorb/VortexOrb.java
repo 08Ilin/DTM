@@ -138,6 +138,9 @@ public class VortexOrb {
         boolean active = ACTIVE.contains(playerId);
         boolean holdingMainHandItem = !player.getMainHandItem().isEmpty();
         if (active && holdingMainHandItem) {
+            float refund = ACTIVATION_REFUND.getOrDefault(playerId, 0.0F);
+            ENERGY.put(playerId, Math.min(MAX_ENERGY, energy(player) + refund));
+            ACTIVATION_REFUND.remove(playerId);
             turnOff(player);
             active = false;
         }
