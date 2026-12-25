@@ -165,11 +165,11 @@ public class VortexOrbClient {
             PoseStack pose = e.getPoseStack();
             pose.pushPose();
             applyHeldItemTransform(pose, e.getArm());
-            // Raise the orb from below the wrist into the palm/held-block position.
-            // Keep the previously correct visual size; only adjust the local position.
-            pose.translate(0.0F, 0.12F, 0.28F);
+            // Move upward along the held-item's local depth axis so the orb sits in
+            // the palm instead of hanging below the wrist.
+            pose.translate(0.0F, 0.0F, 0.34F);
             float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
-            float scale = casting ? 0.025F + 0.105F * Mth.clamp(progress, 0.0F, 1.0F) : 0.13F;
+            float scale = casting ? 0.035F + 0.125F * Mth.clamp(progress, 0.0F, 1.0F) : 0.16F;
             OrbRenderer.render(pose, e.getMultiBufferSource(),
                     player.tickCount, scale, color);
             pose.popPose();
@@ -189,7 +189,7 @@ public class VortexOrbClient {
             arm.translateAndRotate(pose);
             applyHeldItemTransform(pose, player.getMainArm());
             OrbRenderer.render(pose, e.getMultiBufferSource(),
-                    player.tickCount + e.getPartialTick(), 0.055F, color);
+                    player.tickCount + e.getPartialTick(), 0.12F, color);
             pose.popPose();
         });
     }
