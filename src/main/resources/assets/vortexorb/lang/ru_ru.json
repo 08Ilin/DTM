@@ -16,5 +16,15 @@
   "vortexorb.color.8": "Розовый",
   "vortexorb.color.9": "Бирюзовый",
   "vortexorb.color.10": "Чёрный",
-  "vortexorb.palette_hands": "Убери палитру из рук, чтобы вызвать сферу"
+  "vortexorb.palette_hands": "Необходим пустой слот",
+  "vortexorb.color.11": "Небесно-голубой",
+  "vortexorb.color.12": "Индиго",
+  "vortexorb.color.13": "Бордовый",
+  "vortexorb.color.14": "Лаймовый",
+  "vortexorb.color.15": "Персиковый",
+  "vortexorb.color.16": "Коричневый",
+  "vortexorb.color.17": "Светло-жёлтый",
+  "vortexorb.color.18": "Серебристый",
+  "vortexorb.color.19": "Малиновый",
+  "vortexorb.casting": "Создание сферы: %s сек."
 }
