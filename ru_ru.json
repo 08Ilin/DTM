@@ -1,0 +1,13 @@
+{
+ "key.vortexorb.toggle": "Вихревая сфера",
+ "key.categories.vortexorb": "Вихревая сфера",
+ "key.vortexorb.color": "Сменить цвет",
+ "vortexorb.energy": "Энергия: %s",
+ "vortexorb.no_energy": "Мало энергии",
+ "vortexorb.color.0": "Голубой",
+ "vortexorb.color.1": "Тёмно-синий",
+ "vortexorb.color.2": "Фиолетовый",
+ "vortexorb.color.3": "Красный",
+ "vortexorb.color.4": "Жёлтый",
+ "vortexorb.color.5": "Белый"
+}
