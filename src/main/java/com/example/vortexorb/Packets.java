@@ -11,13 +11,31 @@ public final class Packets {
         return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, name));
     }
 
-    public record Action(boolean changeColor) implements CustomPacketPayload {
-        public static final CustomPacketPayload.Type<Action> TYPE = Packets.type("action");
-        public static final StreamCodec<RegistryFriendlyByteBuf, Action> CODEC = StreamCodec.composite(
-                ByteBufCodecs.BOOL, Action::changeColor, Action::new);
+    public record ToggleOrb() implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<ToggleOrb> TYPE = Packets.type("toggle_orb");
+        public static final StreamCodec<RegistryFriendlyByteBuf, ToggleOrb> CODEC =
+                StreamCodec.unit(new ToggleOrb());
 
         @Override
-        public CustomPacketPayload.Type<Action> type() { return TYPE; }
+        public CustomPacketPayload.Type<ToggleOrb> type() { return TYPE; }
+    }
+
+    public record SelectColor(int color) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<SelectColor> TYPE = Packets.type("select_color");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SelectColor> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, SelectColor::color, SelectColor::new);
+
+        @Override
+        public CustomPacketPayload.Type<SelectColor> type() { return TYPE; }
+    }
+
+    public record OpenColorScreen() implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<OpenColorScreen> TYPE = Packets.type("open_color_screen");
+        public static final StreamCodec<RegistryFriendlyByteBuf, OpenColorScreen> CODEC =
+                StreamCodec.unit(new OpenColorScreen());
+
+        @Override
+        public CustomPacketPayload.Type<OpenColorScreen> type() { return TYPE; }
     }
 
     public record Sync(int entityId, boolean on, int color) implements CustomPacketPayload {

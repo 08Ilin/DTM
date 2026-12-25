@@ -15,39 +15,34 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.lwjgl.glfw.GLFW;
 
 @Mod(value = VortexOrb.ID, dist = Dist.CLIENT)
 public class VortexOrbClient {
     private static final KeyMapping KEY = new KeyMapping("key.vortexorb.toggle",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "key.categories.vortexorb");
-    private static final KeyMapping COLOR_KEY = new KeyMapping("key.vortexorb.color",
-            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, "key.categories.vortexorb");
 
     public VortexOrbClient(IEventBus modBus) {
-        modBus.addListener((RegisterKeyMappingsEvent e) -> {
-            e.register(KEY);
-            e.register(COLOR_KEY);
-        });
+        modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(KEY));
+        modBus.addListener(this::registerClientPackets);
 
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             while (KEY.consumeClick()) {
-                if (Minecraft.getInstance().player != null) PacketDistributor.sendToServer(new Packets.Action(false));
-            }
-            while (COLOR_KEY.consumeClick()) {
-                if (Minecraft.getInstance().player != null) PacketDistributor.sendToServer(new Packets.Action(true));
+                if (Minecraft.getInstance().player != null) {
+                    PacketDistributor.sendToServer(new Packets.ToggleOrb());
+                }
             }
         });
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
             VortexOrb.VISIBLE.clear();
             VortexOrb.clientEnergy = VortexOrb.MAX_ENERGY;
+            VortexOrb.clientColor = 0;
         });
 
-        // шкала энергии в левом нижнем углу
         NeoForge.EVENT_BUS.addListener((RenderGuiEvent.Post e) -> {
             var mc = Minecraft.getInstance();
             if (mc.player == null || mc.options.hideGui) return;
-            // показываем полоску, только если сфера активна или энергия не полная
             if (!VortexOrb.VISIBLE.containsKey(mc.player.getId())
                     && VortexOrb.clientEnergy >= VortexOrb.MAX_ENERGY) return;
             var gui = e.getGuiGraphics();
@@ -60,10 +55,10 @@ public class VortexOrbClient {
             gui.drawString(mc.font, Component.translatable("vortexorb.energy", filled), x, y - 12, 0xFFFFFFFF);
         });
 
-        // вид от первого лица
         NeoForge.EVENT_BUS.addListener((RenderHandEvent e) -> {
             var player = Minecraft.getInstance().player;
-            if (e.getHand() != InteractionHand.MAIN_HAND || !VortexOrb.VISIBLE.containsKey(player.getId())) return;
+            if (player == null || e.getHand() != InteractionHand.MAIN_HAND
+                    || !VortexOrb.VISIBLE.containsKey(player.getId())) return;
             float side = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
             PoseStack pose = e.getPoseStack();
             pose.pushPose();
@@ -73,7 +68,6 @@ public class VortexOrbClient {
             pose.popPose();
         });
 
-        // вид от третьего лица и другие игроки
         NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Post e) -> {
             var player = e.getEntity();
             if (!VortexOrb.VISIBLE.containsKey(player.getId()) || player.isInvisible()) return;
@@ -87,5 +81,11 @@ public class VortexOrbClient {
                     VortexOrb.VISIBLE.get(player.getId()));
             pose.popPose();
         });
+    }
+
+    private void registerClientPackets(RegisterPayloadHandlersEvent event) {
+        var registrar = event.registrar("3");
+        registrar.playToClient(Packets.OpenColorScreen.TYPE, Packets.OpenColorScreen.CODEC,
+                (packet, context) -> Minecraft.getInstance().setScreen(new ColorSelectScreen()));
     }
 }

@@ -1,13 +1,14 @@
 {
- "key.vortexorb.toggle": "Vortex Orb",
- "key.categories.vortexorb": "Vortex Orb",
- "key.vortexorb.color": "Change color",
- "vortexorb.energy": "Energy: %s",
- "vortexorb.no_energy": "Not enough energy",
- "vortexorb.color.0": "Cyan",
- "vortexorb.color.1": "Dark Blue",
- "vortexorb.color.2": "Purple",
- "vortexorb.color.3": "Red",
- "vortexorb.color.4": "Yellow",
- "vortexorb.color.5": "White"
+  "key.vortexorb.toggle": "Vortex Orb",
+  "key.categories.vortexorb": "Vortex Orb",
+  "item.vortexorb.color_palette": "Orb Palette",
+  "screen.vortexorb.palette.title": "Choose orb color",
+  "vortexorb.energy": "Energy: %s",
+  "vortexorb.no_energy": "Not enough energy",
+  "vortexorb.color.0": "Cyan",
+  "vortexorb.color.1": "Dark Blue",
+  "vortexorb.color.2": "Purple",
+  "vortexorb.color.3": "Red",
+  "vortexorb.color.4": "Yellow",
+  "vortexorb.color.5": "White"
 }
