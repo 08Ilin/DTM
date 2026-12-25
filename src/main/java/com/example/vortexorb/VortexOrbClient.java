@@ -4,6 +4,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.model.PlayerModel;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -21,6 +24,7 @@ import org.lwjgl.glfw.GLFW;
 public class VortexOrbClient {
     private static int castTicksLeft = 0;
     private static int castTotalTicks = VortexOrb.CAST_TICKS;
+    private static final Map<Integer, float[]> PLAYER_ARM_POSES = new HashMap<>();
 
     public static void syncCastStatus(int left, int total) {
         castTicksLeft = Math.max(0, left);
@@ -44,6 +48,7 @@ public class VortexOrbClient {
         });
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
             castTicksLeft = 0;
+            PLAYER_ARM_POSES.clear();
             VortexOrb.VISIBLE.clear();
             VortexOrb.clientEnergy = VortexOrb.MAX_ENERGY;
             VortexOrb.clientColor = 0;
@@ -59,8 +64,9 @@ public class VortexOrbClient {
                 int barWidth = 132;
                 int barX = (gui.guiWidth() - barWidth) / 2;
                 int barY = gui.guiHeight() - 54;
-                float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
-                int filled = Math.round(barWidth * Mth.clamp(progress, 0.0F, 1.0F));
+                // Remaining time counts down from full to zero; the bar drains as the cast completes.
+                float remaining = castTicksLeft / (float) Math.max(1, castTotalTicks);
+                int filled = Math.round(barWidth * Mth.clamp(remaining, 0.0F, 1.0F));
                 gui.fill(barX - 2, barY - 2, barX + barWidth + 2, barY + 15, 0xCC080D18);
                 gui.drawCenteredString(mc.font, Component.translatable("vortexorb.casting",
                         String.format(java.util.Locale.ROOT, "%.1f", castTicksLeft / 20.0F)),
@@ -110,14 +116,16 @@ public class VortexOrbClient {
             if (player == null) return;
             PoseStack pose = e.getPoseStack();
             if (castTicksLeft > 0) {
-                float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
-                float lift = (float) Math.sin(progress * Math.PI) * 0.18F + progress * 0.10F;
+                float elapsed = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
+                float progress = elapsed * elapsed * (3.0F - 2.0F * elapsed);
                 float side = e.getHand() == InteractionHand.MAIN_HAND
                         ? (player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1)
                         : (player.getMainArm() == HumanoidArm.RIGHT ? -1 : 1);
-                pose.translate(0.0F, lift, 0.0F);
-                pose.mulPose(Axis.XP.rotationDegrees(-32.0F * progress));
-                pose.mulPose(Axis.ZP.rotationDegrees(side * 13.0F * progress));
+                // Bring both forearms inward and down, crossing them in front of the chest.
+                pose.translate(-0.22F * side * progress, -0.24F * progress, -0.12F * progress);
+                pose.mulPose(Axis.XP.rotationDegrees(-52.0F * progress));
+                pose.mulPose(Axis.YP.rotationDegrees(-side * 18.0F * progress));
+                pose.mulPose(Axis.ZP.rotationDegrees(-side * 48.0F * progress));
             }
             if (e.getHand() != InteractionHand.MAIN_HAND) return;
             float side = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
@@ -136,6 +144,36 @@ public class VortexOrbClient {
                         VortexOrb.VISIBLE.get(player.getId()));
                 pose.popPose();
             }
+        });
+
+        NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Pre e) -> {
+            var player = e.getEntity();
+            if (Minecraft.getInstance().player != player || castTicksLeft <= 0) return;
+            PlayerModel<?> model = e.getRenderer().getModel();
+            PLAYER_ARM_POSES.put(player.getId(), new float[] {
+                    model.rightArm.xRot, model.rightArm.yRot, model.rightArm.zRot,
+                    model.leftArm.xRot, model.leftArm.yRot, model.leftArm.zRot
+            });
+            float elapsed = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
+            float progress = elapsed * elapsed * (3.0F - 2.0F * elapsed);
+            // Swing both arms forward, inward, then down into a crossed-forearm casting pose.
+            model.rightArm.xRot -= 1.15F * progress;
+            model.rightArm.yRot -= 0.48F * progress;
+            model.rightArm.zRot -= 0.82F * progress;
+            model.leftArm.xRot -= 1.15F * progress;
+            model.leftArm.yRot += 0.48F * progress;
+            model.leftArm.zRot += 0.82F * progress;
+        });
+        NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Post e) -> {
+            float[] pose = PLAYER_ARM_POSES.remove(e.getEntity().getId());
+            if (pose == null) return;
+            PlayerModel<?> model = e.getRenderer().getModel();
+            model.rightArm.xRot = pose[0];
+            model.rightArm.yRot = pose[1];
+            model.rightArm.zRot = pose[2];
+            model.leftArm.xRot = pose[3];
+            model.leftArm.yRot = pose[4];
+            model.leftArm.zRot = pose[5];
         });
 
         NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Post e) -> {
