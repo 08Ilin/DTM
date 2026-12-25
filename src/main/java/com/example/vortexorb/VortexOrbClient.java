@@ -166,7 +166,8 @@ public class VortexOrbClient {
             pose.pushPose();
             applyHeldItemTransform(pose, e.getArm());
             float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
-            float scale = casting ? 0.025F + 0.105F * Mth.clamp(progress, 0.0F, 1.0F) : 0.13F;
+            // RenderArmEvent uses the arm's model-space scale; compensate for the 16x model-unit basis.
+            float scale = casting ? 0.0016F + 0.0066F * Mth.clamp(progress, 0.0F, 1.0F) : 0.0081F;
             OrbRenderer.render(pose, e.getMultiBufferSource(),
                     player.tickCount, scale, color);
             pose.popPose();
@@ -174,7 +175,7 @@ public class VortexOrbClient {
 
         // Third person: anchor to the model's main arm and use vanilla's exact held-item
         // transform. No camera/world-space offsets: the orb rotates with the wrist.
-        NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Pre e) -> {
+        NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Post e) -> {
             var player = e.getEntity();
             Integer color = VortexOrb.VISIBLE.get(player.getId());
             if (color == null || player.isInvisible()) return;
@@ -186,7 +187,7 @@ public class VortexOrbClient {
             arm.translateAndRotate(pose);
             applyHeldItemTransform(pose, player.getMainArm());
             OrbRenderer.render(pose, e.getMultiBufferSource(),
-                    player.tickCount + e.getPartialTick(), 0.22F, color);
+                    player.tickCount + e.getPartialTick(), 0.055F, color);
             pose.popPose();
         });
     }
