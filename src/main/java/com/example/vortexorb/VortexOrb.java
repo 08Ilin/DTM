@@ -144,8 +144,11 @@ public class VortexOrb {
             turnOff(player);
             active = false;
         }
-        float value = Math.max(0, Math.min(MAX_ENERGY, energy(player)
-                + (active ? -Config.DRAIN.get() / 20.0F : Config.REGEN.get() / 20.0F)));
+        boolean casting = CASTING.containsKey(playerId);
+        float energyChange = active
+                ? -Config.DRAIN.get() / 20.0F
+                : (casting ? 0.0F : Config.REGEN.get() / 20.0F);
+        float value = Math.max(0, Math.min(MAX_ENERGY, energy(player) + energyChange));
         ENERGY.put(player.getUUID(), value);
         if (active && value <= 0) turnOff(player);
         if (active) {
