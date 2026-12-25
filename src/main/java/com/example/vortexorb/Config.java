@@ -26,7 +26,7 @@ public final class Config {
         HIT_COST = b.comment("Единовременная стоимость активации сферы")
                 .defineInRange("hitCost", 30, 0, 100);
         DRAIN = b.comment("Расход энергии в секунду, пока сфера активна")
-                .defineInRange("drainPerSecond", 1, 0, 100);
+                .defineInRange("drainPerSecondV2", 1, 0, 100);
         REGEN = b.comment("Восстановление энергии в секунду")
                 .defineInRange("regenPerSecond", 10, 0, 100);
         COOLDOWN_TICKS = b.comment("Перезарядка между ударами сферой в тиках (20 = 1 секунда).")
