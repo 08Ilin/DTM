@@ -314,5 +314,10 @@ public class VortexOrb {
             clientEnergy = packet.energy();
             clientColor = packet.color();
         });
+        registrar.playToClient(Packets.CastStatus.TYPE, Packets.CastStatus.CODEC, (packet, context) -> {
+            if (FMLEnvironment.dist == Dist.CLIENT) {
+                VortexOrbClient.syncCastStatus(packet.ticksLeft(), packet.totalTicks());
+            }
+        });
     }
 }
