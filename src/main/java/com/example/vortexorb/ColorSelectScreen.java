@@ -15,13 +15,13 @@ public class ColorSelectScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        int left = this.width / 2 - 128;
-        int top = this.height / 2 - 68;
+        int left = this.width / 2 - 195;
+        int top = this.height / 2 - 84;
 
         for (int i = 0; i < VortexOrb.COLORS; i++) {
             final int color = i;
-            int column = i % 2;
-            int row = i / 2;
+            int column = i % 3;
+            int row = i / 3;
             Component label = Component.literal("● ").withStyle(style -> style.withColor(OrbRenderer.argb(color)))
                     .append(Component.translatable("vortexorb.color." + i));
             if (i == VortexOrb.clientColor) {
@@ -30,7 +30,7 @@ public class ColorSelectScreen extends Screen {
             this.addRenderableWidget(Button.builder(label, button -> {
                 PacketDistributor.sendToServer(new Packets.SelectColor(color));
                 Minecraft.getInstance().setScreen(null);
-            }).bounds(left + column * 132, top + row * 24, 124, 20).build());
+            }).bounds(left + column * 130, top + row * 24, 124, 20).build());
         }
     }
 
