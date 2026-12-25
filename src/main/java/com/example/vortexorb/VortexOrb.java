@@ -13,8 +13,9 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModConfig;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.DistExecutor;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.ModLoadingContext;
@@ -126,7 +127,7 @@ public class VortexOrb {
             double dz = player.getZ() - mob.getZ();
             double dist = Math.sqrt(dx * dx + dz * dz);
             if (dist < 0.1) continue;
-            mob.addDeltaMovement(dx / dist * strength, 0.02, dz / dist * strength);
+            mob.addDeltaMovement(new Vec3(dx / dist * strength, 0.02, dz / dist * strength));
             mob.hurtMarked = true;
         }
     }
