@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="MIT"
 [[mods]]
 modId="vortexorb"
-version="1.2.5"
+version="1.3.0"
 displayName="Vortex Orb"
 description="Vortex orb power with a customizable cosmetic color palette, energy attacks and vortex pull."
 [[dependencies.vortexorb]]
