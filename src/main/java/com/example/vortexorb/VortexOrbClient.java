@@ -4,14 +4,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.model.PlayerModel;
-import java.util.HashMap;
-import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.HumanoidArm;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -19,22 +15,51 @@ import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Avatar;
+import net.minecraft.client.player.AbstractClientPlayer;
+import com.zigythebird.playeranim.api.PlayerAnimationAccess;
+import com.zigythebird.playeranim.animation.PlayerAnimationController;
+import com.zigythebird.playeranimcore.api.firstPerson.FirstPersonMode;
+import com.zigythebird.playeranimcore.enums.PlayState;
 
 @Mod(value = VortexOrb.ID, dist = Dist.CLIENT)
 public class VortexOrbClient {
     private static int castTicksLeft = 0;
     private static int castTotalTicks = VortexOrb.CAST_TICKS;
-    private static final Map<Integer, float[]> PLAYER_ARM_POSES = new HashMap<>();
+    private static final Map<UUID, PlayerAnimationController> CAST_ANIMATIONS = new HashMap<>();
+    private static final ResourceLocation CAST_ANIMATION_ID = ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, "cast_cross_arms");
 
     public static void syncCastStatus(int left, int total) {
+        int previous = castTicksLeft;
         castTicksLeft = Math.max(0, left);
         castTotalTicks = Math.max(1, total);
+        if (previous <= 0 && castTicksLeft > 0) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null) {
+                PlayerAnimationController controller = CAST_ANIMATIONS.get(mc.player.getUUID());
+                if (controller != null) controller.triggerAnimation(CAST_ANIMATION_ID);
+            }
+        }
     }
     private static final KeyMapping KEY = new KeyMapping("key.vortexorb.toggle",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "key.categories.vortexorb");
 
     public VortexOrbClient(IEventBus modBus) {
         modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(KEY));
+
+        PlayerAnimationAccess.REGISTER_ANIMATION_EVENT.register((Avatar avatar, com.zigythebird.playeranim.animation.AvatarAnimManager manager) -> {
+            if (!(avatar instanceof AbstractClientPlayer)) return;
+            PlayerAnimationController controller = new PlayerAnimationController(
+                    avatar, (animationController, state, setter) -> PlayState.STOP);
+            controller.setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL);
+            controller.setFirstPersonTransitionLength(4);
+            manager.addAnimLayer(100, controller);
+            CAST_ANIMATIONS.put(avatar.getUUID(), controller);
+        });
 
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             while (KEY.consumeClick()) {
@@ -48,7 +73,7 @@ public class VortexOrbClient {
         });
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
             castTicksLeft = 0;
-            PLAYER_ARM_POSES.clear();
+            CAST_ANIMATIONS.clear();
             VortexOrb.VISIBLE.clear();
             VortexOrb.clientEnergy = VortexOrb.MAX_ENERGY;
             VortexOrb.clientColor = 0;
@@ -63,7 +88,7 @@ public class VortexOrbClient {
             if (castTicksLeft > 0) {
                 int barWidth = 132;
                 int barX = (gui.guiWidth() - barWidth) / 2;
-                int barY = gui.guiHeight() - 54;
+                int barY = gui.guiHeight() - 70;
                 // Remaining time counts down from full to zero; the bar drains as the cast completes.
                 float remaining = castTicksLeft / (float) Math.max(1, castTotalTicks);
                 int filled = Math.round(barWidth * Mth.clamp(remaining, 0.0F, 1.0F));
@@ -115,18 +140,6 @@ public class VortexOrbClient {
             var player = Minecraft.getInstance().player;
             if (player == null) return;
             PoseStack pose = e.getPoseStack();
-            if (castTicksLeft > 0) {
-                float elapsed = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
-                float progress = elapsed * elapsed * (3.0F - 2.0F * elapsed);
-                float side = e.getHand() == InteractionHand.MAIN_HAND
-                        ? (player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1)
-                        : (player.getMainArm() == HumanoidArm.RIGHT ? -1 : 1);
-                // Bring both hands forward into the camera view, then cross them without dropping them below the frame.
-                pose.translate(-0.18F * side * progress, 0.08F * progress, -0.42F * progress);
-                pose.mulPose(Axis.XP.rotationDegrees(-30.0F * progress));
-                pose.mulPose(Axis.YP.rotationDegrees(-side * 14.0F * progress));
-                pose.mulPose(Axis.ZP.rotationDegrees(-side * 38.0F * progress));
-            }
             if (e.getHand() != InteractionHand.MAIN_HAND) return;
             float side = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
             if (castTicksLeft > 0) {
@@ -146,45 +159,16 @@ public class VortexOrbClient {
             }
         });
 
-        NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Pre e) -> {
-            var player = e.getEntity();
-            if (Minecraft.getInstance().player != player || castTicksLeft <= 0) return;
-            PlayerModel<?> model = e.getRenderer().getModel();
-            PLAYER_ARM_POSES.put(player.getId(), new float[] {
-                    model.rightArm.xRot, model.rightArm.yRot, model.rightArm.zRot,
-                    model.leftArm.xRot, model.leftArm.yRot, model.leftArm.zRot
-            });
-            float elapsed = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
-            float progress = elapsed * elapsed * (3.0F - 2.0F * elapsed);
-            // Raise both arms forward into a clearly visible crossed-forearm pose.
-            model.rightArm.xRot += 1.25F * progress;
-            model.rightArm.yRot -= 0.30F * progress;
-            model.rightArm.zRot -= 0.55F * progress;
-            model.leftArm.xRot += 1.25F * progress;
-            model.leftArm.yRot += 0.30F * progress;
-            model.leftArm.zRot += 0.55F * progress;
-        });
-        NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Post e) -> {
-            float[] pose = PLAYER_ARM_POSES.remove(e.getEntity().getId());
-            if (pose == null) return;
-            PlayerModel<?> model = e.getRenderer().getModel();
-            model.rightArm.xRot = pose[0];
-            model.rightArm.yRot = pose[1];
-            model.rightArm.zRot = pose[2];
-            model.leftArm.xRot = pose[3];
-            model.leftArm.yRot = pose[4];
-            model.leftArm.zRot = pose[5];
-        });
-
         NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Post e) -> {
             var player = e.getEntity();
             if (!VortexOrb.VISIBLE.containsKey(player.getId()) || player.isInvisible()) return;
-            float side = player.getMainArm() == HumanoidArm.RIGHT ? -1 : 1;
+            float side = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? -1 : 1;
             float yaw = Mth.rotLerp(e.getPartialTick(), player.yBodyRotO, player.yBodyRot);
             PoseStack pose = e.getPoseStack();
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(-yaw));
-            pose.translate(0.45F * side, 0.75F, 0.3F);
+            // Keep the orb centered on the active hand instead of floating beside the torso.
+            pose.translate(0.36F * side, 0.53F, -0.08F);
             OrbRenderer.render(pose, e.getMultiBufferSource(), player.tickCount + e.getPartialTick(), 0.22F,
                     VortexOrb.VISIBLE.get(player.getId()));
             pose.popPose();
