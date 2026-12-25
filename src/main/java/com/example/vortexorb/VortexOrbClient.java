@@ -5,7 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
@@ -61,6 +61,15 @@ public class VortexOrbClient {
 
     public VortexOrbClient(IEventBus modBus) {
         modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(KEY));
+
+        // Add a real player render layer so the orb is drawn with the entity transform
+        // and the final animated hand pose, exactly like vanilla held items.
+        modBus.addListener((EntityRenderersEvent.AddLayers e) -> {
+            for (PlayerSkin.Model skin : e.getSkins()) {
+                PlayerRenderer renderer = e.getSkin(skin);
+                if (renderer != null) renderer.addLayer(new OrbHandLayer(renderer));
+            }
+        });
 
         // PAL requires animation factories to be registered on the client setup work queue on NeoForge.
         modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(() ->
@@ -163,15 +172,13 @@ public class VortexOrbClient {
             if (color == null && !casting) return;
             if (color == null) color = VortexOrb.clientColor;
 
-            var entityRenderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player);
-            if (!(entityRenderer instanceof PlayerRenderer playerRenderer)) return;
-
             PoseStack pose = e.getPoseStack();
             pose.pushPose();
-            // RenderArmEvent is fired before the arm model is drawn. Apply the actual
-            // model arm transform first, then the same held-item transform vanilla uses.
-            playerRenderer.getModel().translateToHand(e.getArm(), pose);
+            // RenderArmEvent already receives the first-person arm pose from
+            // ItemInHandRenderer; do not apply the model hand anchor a second time.
             applyHeldItemTransform(pose, e.getArm());
+            // Move the orb slightly out from the palm to avoid clipping into the arm.
+            pose.translate(0.0F, 0.0F, -0.12F);
             float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
             float scale = casting ? 0.035F + 0.125F * Mth.clamp(progress, 0.0F, 1.0F) : 0.16F;
             OrbRenderer.render(pose, e.getMultiBufferSource(),
@@ -179,24 +186,7 @@ public class VortexOrbClient {
             pose.popPose();
         });
 
-        // Third person: anchor to the model's main arm and use vanilla's exact held-item
-        // transform. No camera/world-space offsets: the orb rotates with the wrist.
-        NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Post e) -> {
-            var player = e.getEntity();
-            Integer color = VortexOrb.VISIBLE.get(player.getId());
-            if (color == null || player.isInvisible()) return;
 
-            var model = e.getRenderer().getModel();
-            PoseStack pose = e.getPoseStack();
-            pose.pushPose();
-            // Use ArmedModel's vanilla hand anchor; direct ModelPart transforms omit
-            // the model's hand offset and can leave the orb around the torso.
-            model.translateToHand(player.getMainArm(), pose);
-            applyHeldItemTransform(pose, player.getMainArm());
-            OrbRenderer.render(pose, e.getMultiBufferSource(),
-                    player.tickCount + e.getPartialTick(), 0.12F, color);
-            pose.popPose();
-        });
     }
 
 }
