@@ -16,5 +16,15 @@
   "vortexorb.color.8": "Pink",
   "vortexorb.color.9": "Turquoise",
   "vortexorb.color.10": "Black",
-  "vortexorb.palette_hands": "Put the palette away to summon the orb"
+  "vortexorb.palette_hands": "An empty hand slot is required",
+  "vortexorb.color.11": "Sky Blue",
+  "vortexorb.color.12": "Indigo",
+  "vortexorb.color.13": "Burgundy",
+  "vortexorb.color.14": "Lime",
+  "vortexorb.color.15": "Peach",
+  "vortexorb.color.16": "Brown",
+  "vortexorb.color.17": "Light Yellow",
+  "vortexorb.color.18": "Silver",
+  "vortexorb.color.19": "Raspberry",
+  "vortexorb.casting": "Creating orb: %s sec."
 }
