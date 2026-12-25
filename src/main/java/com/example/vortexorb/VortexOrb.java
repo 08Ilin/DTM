@@ -143,29 +143,62 @@ public class VortexOrb {
         }
         LAST_HIT.put(player.getUUID(), now);
 
+        // The orb is consumed by the first successful hit.
         turnOff(player);
         ENERGY.put(player.getUUID(), Math.max(0, energy(player) - Config.HIT_COST.get()));
-        float damage = Config.DAMAGE.get().floatValue();
-        event.setAmount(damage);
 
         LivingEntity target = event.getEntity();
+        float damage = Config.DAMAGE.get().floatValue();
+        // The directly hit target receives the normal hit event exactly once.
+        event.setAmount(damage);
+
         double radius = Config.RADIUS.get();
         var around = player.serverLevel().getEntitiesOfClass(LivingEntity.class,
                 target.getBoundingBox().inflate(radius),
-                e -> e != target && !(e instanceof Player) && e.distanceTo(target) <= radius);
+                e -> e != player && e != target && e.isAlive()
+                        && e.distanceTo(target) <= radius);
+
+        // Splash damage affects every living entity in range, including other players,
+        // while explicitly excluding the player who triggered the orb.
         for (LivingEntity other : around) {
             other.hurt(player.damageSources().indirectMagic(player, player), damage);
-            other.knockback(2.0, target.getX() - other.getX(), target.getZ() - other.getZ());
+            double dx = other.getX() - target.getX();
+            double dz = other.getZ() - target.getZ();
+            other.knockback(1.8, -dx, -dz);
+            other.hurtMarked = true;
         }
         target.knockback(2.5, player.getX() - target.getX(), player.getZ() - target.getZ());
 
-        double y = target.getY() + target.getBbHeight() / 2;
-        player.serverLevel().sendParticles(ParticleTypes.EXPLOSION_EMITTER,
-                target.getX(), y, target.getZ(), 1, 0, 0, 0, 0);
-        player.serverLevel().sendParticles(ParticleTypes.CLOUD,
-                target.getX(), y, target.getZ(), 150, 0.5, 0.5, 0.5, 0.6);
-        player.serverLevel().playSound(null, target.blockPosition(),
-                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 1.2F);
+        // A compact vortex burst: central flash, expanding dust ring and three
+        // spiralling streams of energy around the impact point.
+        double cx = target.getX();
+        double cy = target.getY() + target.getBbHeight() * 0.5;
+        double cz = target.getZ();
+        var level = player.serverLevel();
+        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy, cz, 1, 0, 0, 0, 0);
+        level.sendParticles(ParticleTypes.CLOUD, cx, cy, cz, 90, 0.65, 0.45, 0.65, 0.22);
+        level.sendParticles(ParticleTypes.CRIT, cx, cy, cz, 55, 0.8, 0.7, 0.8, 0.28);
+        level.sendParticles(ParticleTypes.END_ROD, cx, cy, cz, 35, 0.55, 0.65, 0.55, 0.12);
+
+        for (int arm = 0; arm < 3; arm++) {
+            for (int step = 0; step < 18; step++) {
+                double t = step / 17.0;
+                double angle = t * Math.PI * 4.0 + arm * (Math.PI * 2.0 / 3.0);
+                double ring = 0.35 + t * radius * 0.72;
+                double px = cx + Math.cos(angle) * ring;
+                double pz = cz + Math.sin(angle) * ring;
+                double py = cy + Math.sin(angle * 1.5 + arm) * (0.25 + t * 0.65);
+                level.sendParticles(ParticleTypes.END_ROD, px, py, pz, 1, 0.015, 0.025, 0.015, 0.015);
+                if (step % 3 == 0) {
+                    level.sendParticles(ParticleTypes.CLOUD, px, py, pz, 1, 0.04, 0.025, 0.04, 0.025);
+                }
+            }
+        }
+
+        level.playSound(null, target.blockPosition(),
+                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.25F, 0.75F);
+        level.playSound(null, target.blockPosition(),
+                SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.8F, 0.65F);
     }
 
     private void registerPackets(RegisterPayloadHandlersEvent event) {
