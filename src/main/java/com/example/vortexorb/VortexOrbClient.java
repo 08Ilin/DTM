@@ -2,12 +2,13 @@ package com.example.vortexorb;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.world.entity.HumanoidArm;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -29,6 +30,7 @@ import com.zigythebird.playeranimcore.enums.PlayState;
 public class VortexOrbClient {
     private static int castTicksLeft = 0;
     private static int castTotalTicks = VortexOrb.CAST_TICKS;
+    private static final Map<Integer, float[]> THIRD_PERSON_ARM_PIVOTS = new HashMap<>();
     private static final ResourceLocation CAST_ANIMATION_ID = ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, "cast_cross_arms");
 
     public static void syncCastStatus(int left, int total) {
@@ -141,43 +143,64 @@ public class VortexOrbClient {
             }
         });
 
-        NeoForge.EVENT_BUS.addListener((RenderHandEvent e) -> {
-            var player = Minecraft.getInstance().player;
-            if (player == null) return;
+        // Render the orb from the actual first-person arm transform. RenderArmEvent
+        // is fired per arm, after the hand pose has been prepared by vanilla/PAL.
+        NeoForge.EVENT_BUS.addListener((RenderArmEvent e) -> {
+            var player = e.getPlayer();
+            if (player != Minecraft.getInstance().player || e.getArm() != player.getMainArm()) return;
+
+            Integer color = VortexOrb.VISIBLE.get(player.getId());
+            boolean casting = castTicksLeft > 0;
+            if (color == null && !casting) return;
+            if (color == null) color = VortexOrb.clientColor;
+
             PoseStack pose = e.getPoseStack();
-            if (e.getHand() != InteractionHand.MAIN_HAND) return;
-            float side = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
-            if (castTicksLeft > 0) {
-                float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
-                pose.pushPose();
-                pose.translate(0.04F * side, -0.04F, -0.48F);
-                OrbRenderer.render(pose, e.getMultiBufferSource(),
-                        player.tickCount + e.getPartialTick(), 0.025F + 0.105F * progress,
-                        VortexOrb.clientColor);
-                pose.popPose();
-            } else if (VortexOrb.VISIBLE.containsKey(player.getId())) {
-                pose.pushPose();
-                pose.translate(0.4F * side, -0.25F, -0.8F);
-                OrbRenderer.render(pose, e.getMultiBufferSource(), player.tickCount + e.getPartialTick(), 0.13F,
-                        VortexOrb.VISIBLE.get(player.getId()));
-                pose.popPose();
-            }
+            pose.pushPose();
+            // Local arm coordinates: follow the wrist instead of a camera-fixed offset.
+            pose.translate(0.0F, 0.68F, -0.035F);
+            float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
+            float scale = casting ? 0.025F + 0.105F * Mth.clamp(progress, 0.0F, 1.0F) : 0.13F;
+            OrbRenderer.render(pose, e.getMultiBufferSource(),
+                    player.tickCount + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false),
+                    scale, color);
+            pose.popPose();
         });
 
-        NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Post e) -> {
+        // Shift third-person arm pivots slightly forward and down without spreading
+        // them sideways. Save the original pivots so other player animations stay intact.
+        NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Pre e) -> {
             var player = e.getEntity();
+            var model = e.getRenderer().getModel();
+            var right = model.rightArm;
+            var left = model.leftArm;
+            THIRD_PERSON_ARM_PIVOTS.put(player.getId(), new float[]{
+                    right.x, right.y, right.z, left.x, left.y, left.z
+            });
+            right.y += 1.0F;
+            right.z -= 1.5F;
+            left.y += 1.0F;
+            left.z -= 1.5F;
+
             Integer color = VortexOrb.VISIBLE.get(player.getId());
             if (color == null || player.isInvisible()) return;
 
-            // Attach the orb to the animated main-hand model part, so it follows PAL's arm pose.
-            var model = e.getRenderer().getModel();
-            var arm = player.getMainArm() == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
             PoseStack pose = e.getPoseStack();
+            var arm = player.getMainArm() == HumanoidArm.RIGHT ? right : left;
             pose.pushPose();
             arm.translateAndRotate(pose);
-            pose.translate(0.0F, 0.68F, -0.015F);
-            OrbRenderer.render(pose, e.getMultiBufferSource(), player.tickCount + e.getPartialTick(), 0.22F, color);
+            // Wrist-local position, so the orb follows the complete animated arm transform.
+            pose.translate(0.0F, 0.68F, -0.035F);
+            OrbRenderer.render(pose, e.getMultiBufferSource(),
+                    player.tickCount + e.getPartialTick(), 0.22F, color);
             pose.popPose();
+        });
+
+        NeoForge.EVENT_BUS.addListener((RenderPlayerEvent.Post e) -> {
+            float[] pivots = THIRD_PERSON_ARM_PIVOTS.remove(e.getEntity().getId());
+            if (pivots == null) return;
+            var model = e.getRenderer().getModel();
+            model.rightArm.setPos(pivots[0], pivots[1], pivots[2]);
+            model.leftArm.setPos(pivots[3], pivots[4], pivots[5]);
         });
     }
 
