@@ -23,10 +23,10 @@ public final class Config {
                 .defineInRange("damage", 200, 1, 1000000);
         RADIUS = b.comment("Радиус вихря (урон по площади и притяжение), блоков")
                 .defineInRange("radius", 6.0D, 1.0D, 64.0D);
-        HIT_COST = b.comment("Расход энергии на удар сферой")
+        HIT_COST = b.comment("Единовременная стоимость активации сферы")
                 .defineInRange("hitCost", 30, 0, 100);
         DRAIN = b.comment("Расход энергии в секунду, пока сфера активна")
-                .defineInRange("drainPerSecond", 5, 0, 100);
+                .defineInRange("drainPerSecond", 1, 0, 100);
         REGEN = b.comment("Восстановление энергии в секунду")
                 .defineInRange("regenPerSecond", 10, 0, 100);
         COOLDOWN_TICKS = b.comment("Перезарядка между ударами сферой в тиках (20 = 1 секунда).")
