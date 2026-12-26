@@ -25,7 +25,7 @@
   "vortexorb.color.16": "Light Yellow",
   "vortexorb.color.17": "Silver",
   "vortexorb.color.18": "Raspberry",
-  "vortexorb.casting": "Creating orb: %s sec.",
+  "vortexorb.casting": "Charging ability: %s sec.",
   "item.vortexorb.ethereal_ether": "Ethereal Ether",
   "screen.vortexorb.abilities.title": "Choose an ability",
   "ability.vortexorb.orb": "Vortex Orb",
