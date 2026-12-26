@@ -188,7 +188,7 @@ public class VortexOrbClient {
             // Keep the sphere's original first-person placement exactly unchanged.
             // Only the drill is shifted farther through the arm's depth.
             if (ability == VortexOrb.ABILITY_DRILL) {
-                pose.translate(0.0F, 0.20F, -0.18F);
+                pose.translate(0.0F, -0.20F, -0.18F);
             } else {
                 pose.translate(0.0F, 0.0F, -0.45F);
             }
