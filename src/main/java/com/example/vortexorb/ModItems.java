@@ -9,6 +9,8 @@ public final class ModItems {
 
     public static final DeferredItem<Item> COLOR_PALETTE =
             ITEMS.register("color_palette", PaletteItem::new);
+    public static final DeferredItem<Item> ETHEREAL_ETHER =
+            ITEMS.register("ethereal_ether", EtherealEtherItem::new);
 
     private ModItems() {}
 }
