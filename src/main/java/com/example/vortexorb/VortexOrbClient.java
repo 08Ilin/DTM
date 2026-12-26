@@ -31,6 +31,7 @@ public class VortexOrbClient {
     private static int castTicksLeft = 0;
     private static int castTotalTicks = VortexOrb.CAST_TICKS;
     private static final ResourceLocation CAST_ANIMATION_ID = ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, "cast_cross_arms");
+    private static final ResourceLocation DRILL_CAST_ANIMATION_ID = ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, "drill_cast");
 
     public static void syncCastStatus(int left, int total) {
         int previous = castTicksLeft;
@@ -41,11 +42,19 @@ public class VortexOrbClient {
             if (mc.player != null) {
                 Object layer = PlayerAnimationAccess.getPlayerAnimationLayer(mc.player, CAST_ANIMATION_ID);
                 if (layer instanceof PlayerAnimationController controller) {
-                    controller.triggerAnimation(CAST_ANIMATION_ID);
+                    controller.triggerAnimation(VortexOrb.clientAbility == VortexOrb.ABILITY_DRILL ? DRILL_CAST_ANIMATION_ID : CAST_ANIMATION_ID);
                 }
             }
         }
     }
+    private static PlayerAnimationController createCastController(net.minecraft.world.entity.player.Player player) {
+        PlayerAnimationController controller = new PlayerAnimationController(player, (animationController, state, setter) -> PlayState.STOP);
+        controller.setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL);
+        controller.setFirstPersonConfiguration(new FirstPersonConfiguration(true, true, true, true));
+        controller.setFirstPersonTransitionLength(4);
+        return controller;
+    }
+
     private static final KeyMapping KEY = new KeyMapping("key.vortexorb.toggle",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "key.categories.vortexorb");
 
@@ -74,18 +83,10 @@ public class VortexOrbClient {
 
         // PAL requires animation factories to be registered on the client setup work queue on NeoForge.
         modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(() ->
-                PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(
-                        CAST_ANIMATION_ID, 1500,
-                        player -> {
-                            PlayerAnimationController controller = new PlayerAnimationController(
-                                    player, (animationController, state, setter) -> PlayState.STOP);
-                            controller.setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL);
-                            // PAL hides both arms by default in first person; explicitly enable them.
-                            controller.setFirstPersonConfiguration(new FirstPersonConfiguration(true, true, true, true));
-                            controller.setFirstPersonTransitionLength(4);
-                            return controller;
-                        }
-                )
+                {
+                    PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(CAST_ANIMATION_ID, 1500, player -> createCastController(player));
+                    PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(DRILL_CAST_ANIMATION_ID, 1501, player -> createCastController(player));
+                }
         ));
 
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
