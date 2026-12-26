@@ -75,7 +75,7 @@ public class VortexOrb {
         });
         NeoForge.EVENT_BUS.addListener(this::onTick);
         NeoForge.EVENT_BUS.addListener((EntityTickEvent.Post e) -> {
-            LivingEntity entity = e.getEntity();
+            if (!(e.getEntity() instanceof LivingEntity entity)) return;
             Integer ticks = STUNNED.get(entity.getUUID());
             if (ticks == null) return;
             if (ticks <= 1 || !entity.isAlive()) {
