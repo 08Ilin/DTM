@@ -20,6 +20,14 @@ public final class Packets {
         public CustomPacketPayload.Type<ToggleOrb> type() { return TYPE; }
     }
 
+    public record SelectAbility(int ability) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<SelectAbility> TYPE = Packets.type("select_ability");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SelectAbility> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, SelectAbility::ability, SelectAbility::new);
+        @Override
+        public CustomPacketPayload.Type<SelectAbility> type() { return TYPE; }
+    }
+
     public record SelectColor(int color) implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<SelectColor> TYPE = Packets.type("select_color");
         public static final StreamCodec<RegistryFriendlyByteBuf, SelectColor> CODEC = StreamCodec.composite(
