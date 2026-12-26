@@ -185,8 +185,13 @@ public class VortexOrbClient {
             // ItemInHandRenderer; do not apply the model hand anchor a second time.
             applyHeldItemTransform(pose, e.getArm());
             int ability = VortexOrb.VISIBLE_ABILITY.getOrDefault(player.getId(), VortexOrb.clientAbility);
-            // Embed the drill into the arm instead of floating it outside the palm.
-            pose.translate(0.0F, 0.0F, ability == VortexOrb.ABILITY_DRILL ? -0.18F : -0.45F);
+            // Keep the sphere's original first-person placement exactly unchanged.
+            // Only the drill is shifted farther through the arm's depth.
+            if (ability == VortexOrb.ABILITY_DRILL) {
+                pose.translate(0.0F, 0.20F, -0.18F);
+            } else {
+                pose.translate(0.0F, 0.0F, -0.45F);
+            }
             float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
             float scale = casting ? 0.055F + 0.265F * Mth.clamp(progress, 0.0F, 1.0F) : 0.32F;
             float time = net.minecraft.Util.getMillis() * 0.02F;
