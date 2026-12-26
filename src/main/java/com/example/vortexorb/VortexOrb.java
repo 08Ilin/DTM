@@ -346,6 +346,7 @@ public class VortexOrb {
             player.displayClientMessage(Component.translatable(selected == ABILITY_DRILL
                     ? "ability.vortexorb.bur" : "ability.vortexorb.orb"), true);
             sendSync(player);
+            PacketDistributor.sendToPlayer(player, new Packets.Status(energy(player), color(player), selected));
         });
         registrar.playToClient(Packets.OpenColorScreen.TYPE, Packets.OpenColorScreen.CODEC,
                 (packet, context) -> { if (FMLEnvironment.dist == Dist.CLIENT) ClientScreenHelper.openColorScreen(); });
