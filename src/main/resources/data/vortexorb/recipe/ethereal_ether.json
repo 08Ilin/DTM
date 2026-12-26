@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " E ",
+    "APA",
+    " E "
+  ],
+  "key": {
+    "E": "minecraft:echo_shard",
+    "A": "minecraft:amethyst_shard",
+    "P": "minecraft:ender_pearl"
+  },
+  "result": {
+    "id": "vortexorb:ethereal_ether",
+    "count": 1
+  }
+}
