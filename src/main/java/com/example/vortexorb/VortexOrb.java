@@ -196,10 +196,10 @@ public class VortexOrb {
                 player.serverLevel().sendParticles(ParticleTypes.END_ROD,
                         player.getX(), player.getY() + 1.0, player.getZ(), 2, 0.35, 0.4, 0.35, 0.01);
             }
-            if (Config.PULL.get() && player.tickCount % 10 == 0) pullNearby(player);
+            if (ability(player) == ABILITY_ORB && Config.PULL.get() && player.tickCount % 10 == 0) pullNearby(player);
         }
         if (player.tickCount % 4 == 0) {
-            PacketDistributor.sendToPlayer(player, new Packets.Status(value, color(player)));
+            PacketDistributor.sendToPlayer(player, new Packets.Status(value, color(player), ability(player)));
         }
     }
 
