@@ -26,7 +26,7 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -74,7 +74,7 @@ public class VortexOrb {
             }
         });
         NeoForge.EVENT_BUS.addListener(this::onTick);
-        NeoForge.EVENT_BUS.addListener((LivingEvent.LivingTickEvent e) -> {
+        NeoForge.EVENT_BUS.addListener((EntityTickEvent.Post e) -> {
             LivingEntity entity = e.getEntity();
             Integer ticks = STUNNED.get(entity.getUUID());
             if (ticks == null) return;
