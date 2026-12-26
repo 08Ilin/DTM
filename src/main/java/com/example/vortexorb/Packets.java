@@ -54,12 +54,13 @@ public final class Packets {
         public CustomPacketPayload.Type<OpenColorScreen> type() { return TYPE; }
     }
 
-    public record Sync(int entityId, boolean on, int color) implements CustomPacketPayload {
+    public record Sync(int entityId, boolean on, int color, int ability) implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<Sync> TYPE = Packets.type("sync");
         public static final StreamCodec<RegistryFriendlyByteBuf, Sync> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Sync::entityId,
                 ByteBufCodecs.BOOL, Sync::on,
                 ByteBufCodecs.VAR_INT, Sync::color,
+                ByteBufCodecs.VAR_INT, Sync::ability,
                 Sync::new);
 
         @Override
