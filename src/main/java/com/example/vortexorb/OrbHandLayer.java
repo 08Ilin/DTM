@@ -32,9 +32,11 @@ public final class OrbHandLayer extends RenderLayer<AbstractClientPlayer, Player
         pose.mulPose(Axis.XP.rotationDegrees(-90.0F));
         pose.mulPose(Axis.YP.rotationDegrees(180.0F));
         boolean left = player.getMainArm() == HumanoidArm.LEFT;
-        pose.translate((left ? -1.0F : 1.0F) / 16.0F, 0.125F, -0.625F);
-        // Keep the orb centered on the hand axis, anchored directly at the palm.
         int ability = VortexOrb.VISIBLE_ABILITY.getOrDefault(player.getId(), VortexOrb.ABILITY_ORB);
+        // The drill is embedded closer to the arm's centerline; the orb keeps
+        // its original palm offset unchanged.
+        pose.translate((left ? -1.0F : 1.0F) / 16.0F, 0.125F,
+                ability == VortexOrb.ABILITY_DRILL ? -0.42F : -0.625F);
         if (ability == VortexOrb.ABILITY_DRILL) DrillRenderer.render(pose, buffers, ageInTicks, 0.48F, color);
         else OrbRenderer.render(pose, buffers, ageInTicks, 0.16F, color);
         pose.popPose();
