@@ -187,7 +187,8 @@ public class VortexOrbClient {
             float time = net.minecraft.Util.getMillis() * 0.02F;
             int ability = VortexOrb.VISIBLE_ABILITY.getOrDefault(player.getId(), VortexOrb.clientAbility);
             if (ability == VortexOrb.ABILITY_DRILL) {
-                DrillRenderer.render(pose, e.getMultiBufferSource(), time, casting ? scale * 1.1F : 0.34F, color);
+                float drillScale = casting ? 0.08F + 0.54F * Mth.clamp(progress, 0.0F, 1.0F) : 0.62F;
+                DrillRenderer.render(pose, e.getMultiBufferSource(), time, drillScale, color);
             } else {
                 OrbRenderer.render(pose, e.getMultiBufferSource(), time, scale, color);
             }
