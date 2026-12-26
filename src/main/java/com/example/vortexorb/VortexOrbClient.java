@@ -40,9 +40,11 @@ public class VortexOrbClient {
         if (previous <= 0 && castTicksLeft > 0) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null) {
-                Object layer = PlayerAnimationAccess.getPlayerAnimationLayer(mc.player, CAST_ANIMATION_ID);
+                ResourceLocation animationId = VortexOrb.clientAbility == VortexOrb.ABILITY_DRILL
+                        ? DRILL_CAST_ANIMATION_ID : CAST_ANIMATION_ID;
+                Object layer = PlayerAnimationAccess.getPlayerAnimationLayer(mc.player, animationId);
                 if (layer instanceof PlayerAnimationController controller) {
-                    controller.triggerAnimation(VortexOrb.clientAbility == VortexOrb.ABILITY_DRILL ? DRILL_CAST_ANIMATION_ID : CAST_ANIMATION_ID);
+                    controller.triggerAnimation(animationId);
                 }
             }
         }
