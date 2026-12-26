@@ -12,6 +12,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
@@ -25,6 +26,7 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -47,6 +49,7 @@ public class VortexOrb {
     private static final Map<UUID, Long> LAST_HIT = new HashMap<>();
     private static final Map<UUID, Float> ACTIVATION_REFUND = new HashMap<>();
     private static final Map<UUID, Integer> CASTING = new HashMap<>();
+    private static final Map<UUID, Integer> STUNNED = new HashMap<>();
 
     public static final Map<Integer, Integer> VISIBLE = new HashMap<>();
     public static final Map<Integer, Integer> VISIBLE_ABILITY = new HashMap<>();
@@ -80,6 +83,20 @@ public class VortexOrb {
             }
         });
         NeoForge.EVENT_BUS.addListener(this::onTick);
+        NeoForge.EVENT_BUS.addListener((LivingEvent.LivingTickEvent e) -> {
+            LivingEntity entity = e.getEntity();
+            Integer ticks = STUNNED.get(entity.getUUID());
+            if (ticks == null) return;
+            if (ticks <= 1 || !entity.isAlive()) {
+                STUNNED.remove(entity.getUUID());
+                return;
+            }
+            STUNNED.put(entity.getUUID(), ticks - 1);
+            if (entity instanceof Mob mob) mob.setTarget(null);
+            Vec3 velocity = entity.getDeltaMovement();
+            entity.setDeltaMovement(0.0D, velocity.y * 0.2D, 0.0D);
+            entity.hurtMarked = true;
+        });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.StartTracking e) -> {
             if (e.getTarget() instanceof ServerPlayer target && ACTIVE.contains(target.getUUID())) {
                 PacketDistributor.sendToPlayer((ServerPlayer) e.getEntity(),
@@ -94,6 +111,7 @@ public class VortexOrb {
             LAST_HIT.remove(id);
             ACTIVATION_REFUND.remove(id);
             CASTING.remove(id);
+            STUNNED.remove(id);
         });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent e) -> {
             ENERGY.remove(e.getEntity().getUUID());
@@ -182,6 +200,13 @@ public class VortexOrb {
         ENERGY.put(player.getUUID(), value);
         if (active && value <= 0) turnOff(player);
         if (active) {
+            if (ability(player) == ABILITY_DRILL && player.tickCount % 2 == 0) {
+                double angle = player.tickCount * 0.8D;
+                double x = player.getX() + Math.cos(angle) * 0.45D;
+                double z = player.getZ() + Math.sin(angle) * 0.45D;
+                player.serverLevel().sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                        x, player.getY() + 1.0D, z, 5, 0.12D, 0.18D, 0.12D, 0.08D);
+            }
             if (player.tickCount % 8 == 0) {
                 player.serverLevel().sendParticles(ParticleTypes.END_ROD,
                         player.getX(), player.getY() + 1.0, player.getZ(), 2, 0.35, 0.4, 0.35, 0.01);
@@ -244,6 +269,32 @@ public class VortexOrb {
 
         LivingEntity target = event.getEntity();
         float damage = Config.DAMAGE.get().floatValue();
+
+        if (ability(player) == ABILITY_DRILL) {
+            event.setAmount(Math.max(1.0F, damage * 0.65F));
+            ACTIVATION_REFUND.remove(player.getUUID());
+            turnOff(player);
+
+            Vec3 dash = target.position().subtract(player.position()).normalize();
+            player.setDeltaMovement(dash.x * 1.85D, Math.max(0.12D, dash.y * 0.65D), dash.z * 1.85D);
+            player.fallDistance = 0.0F;
+            player.setOnGround(false);
+            player.hurtMarked = true;
+
+            if (!(target instanceof Player)) {
+                STUNNED.put(target.getUUID(), 40);
+                target.setDeltaMovement(Vec3.ZERO);
+                target.hurtMarked = true;
+            }
+            var level = player.serverLevel();
+            double cx = target.getX();
+            double cy = target.getY() + target.getBbHeight() * 0.5D;
+            double cz = target.getZ();
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx, cy, cz, 55, 0.55D, 0.65D, 0.55D, 0.22D);
+            level.sendParticles(ParticleTypes.END_ROD, cx, cy, cz, 22, 0.35D, 0.45D, 0.35D, 0.12D);
+            level.playSound(null, target.blockPosition(), SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, 1.0F, 1.35F);
+            return;
+        }
         // The directly hit target receives the normal hit event exactly once.
         event.setAmount(damage);
 
