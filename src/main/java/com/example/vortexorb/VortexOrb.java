@@ -38,6 +38,8 @@ public class VortexOrb {
     public static final int CAST_TICKS = 30;
     public static final int ABILITY_ORB = 0;
     public static final int ABILITY_DRILL = 1;
+    public static final int ABILITY_ORB = 0;
+    public static final int ABILITY_DRILL = 1;
 
     private static final Set<UUID> ACTIVE = new HashSet<>();
     private static final Map<UUID, Float> ENERGY = new HashMap<>();
@@ -47,6 +49,7 @@ public class VortexOrb {
     private static final Map<UUID, Integer> CASTING = new HashMap<>();
 
     public static final Map<Integer, Integer> VISIBLE = new HashMap<>();
+    public static final Map<Integer, Integer> VISIBLE_ABILITY = new HashMap<>();
     public static final Map<Integer, Integer> VISIBLE_ABILITY = new HashMap<>();
     public static float clientEnergy = MAX_ENERGY;
     public static int clientColor = 0;
@@ -62,6 +65,13 @@ public class VortexOrb {
         });
 
         NeoForge.EVENT_BUS.addListener(this::onHit);
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer player
+                    && !player.getPersistentData().getBoolean("vortexorb_ability_chosen")) {
+                player.getPersistentData().putBoolean("vortexorb_ability_chosen", true);
+                PacketDistributor.sendToPlayer(player, new Packets.OpenAbilityScreen());
+            }
+        });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer player
                     && !player.getPersistentData().getBoolean("vortexorb_ability_chosen")) {
@@ -95,6 +105,11 @@ public class VortexOrb {
 
     private static int color(ServerPlayer player) {
         return COLOR.getOrDefault(player.getUUID(), player.getPersistentData().getInt("vortexorb_color"));
+    }
+
+    private static int ability(ServerPlayer player) {
+        return Math.max(ABILITY_ORB, Math.min(ABILITY_DRILL,
+                player.getPersistentData().getInt("vortexorb_ability")));
     }
 
     private static int ability(ServerPlayer player) {
@@ -283,6 +298,17 @@ public class VortexOrb {
 
     private void registerPackets(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("3");
+        registrar.playToClient(Packets.OpenAbilityScreen.TYPE, Packets.OpenAbilityScreen.CODEC,
+                (packet, context) -> { if (FMLEnvironment.dist == Dist.CLIENT) ClientScreenHelper.openAbilityScreen(); });
+        registrar.playToServer(Packets.SelectAbility.TYPE, Packets.SelectAbility.CODEC, (packet, context) -> {
+            ServerPlayer player = (ServerPlayer) context.player();
+            int selected = Math.max(ABILITY_ORB, Math.min(ABILITY_DRILL, packet.ability()));
+            player.getPersistentData().putInt("vortexorb_ability", selected);
+            turnOff(player);
+            player.displayClientMessage(Component.translatable(selected == ABILITY_DRILL
+                    ? "ability.vortexorb.bur" : "ability.vortexorb.orb"), true);
+            sendSync(player);
+        });
         registrar.playToClient(Packets.OpenAbilityScreen.TYPE, Packets.OpenAbilityScreen.CODEC,
                 (packet, context) -> { if (FMLEnvironment.dist == Dist.CLIENT) ClientScreenHelper.openAbilityScreen(); });
         registrar.playToServer(Packets.SelectAbility.TYPE, Packets.SelectAbility.CODEC, (packet, context) -> {
