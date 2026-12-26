@@ -35,7 +35,7 @@ public final class OrbHandLayer extends RenderLayer<AbstractClientPlayer, Player
         pose.translate((left ? -1.0F : 1.0F) / 16.0F, 0.125F, -0.625F);
         // Keep the orb centered on the hand axis, anchored directly at the palm.
         int ability = VortexOrb.VISIBLE_ABILITY.getOrDefault(player.getId(), VortexOrb.ABILITY_ORB);
-        if (ability == VortexOrb.ABILITY_DRILL) DrillRenderer.render(pose, buffers, ageInTicks, 0.24F, color);
+        if (ability == VortexOrb.ABILITY_DRILL) DrillRenderer.render(pose, buffers, ageInTicks, 0.48F, color);
         else OrbRenderer.render(pose, buffers, ageInTicks, 0.16F, color);
         pose.popPose();
     }
