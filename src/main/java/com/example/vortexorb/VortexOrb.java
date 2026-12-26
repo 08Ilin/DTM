@@ -83,7 +83,10 @@ public class VortexOrb {
                 return;
             }
             STUNNED.put(entity.getUUID(), ticks - 1);
-            if (entity instanceof Mob mob) mob.setTarget(null);
+            if (entity instanceof Mob mob) {
+                mob.setTarget(null);
+                mob.getNavigation().stop();
+            }
             Vec3 velocity = entity.getDeltaMovement();
             entity.setDeltaMovement(0.0D, velocity.y * 0.2D, 0.0D);
             entity.hurtMarked = true;
