@@ -6,6 +6,10 @@ import net.minecraft.client.Minecraft;
 public final class ClientScreenHelper {
     private ClientScreenHelper() {}
 
+    public static void openAbilityScreen() {
+        Minecraft.getInstance().setScreen(new AbilitySelectScreen());
+    }
+
     public static void openColorScreen() {
         Minecraft.getInstance().setScreen(new ColorSelectScreen());
     }
