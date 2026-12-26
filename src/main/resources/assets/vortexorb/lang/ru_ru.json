@@ -1,6 +1,6 @@
 {
-  "key.vortexorb.toggle": "Вихревая сфера",
-  "key.categories.vortexorb": "Вихревая сфера",
+  "key.vortexorb.toggle": "Активировать способность",
+  "key.categories.vortexorb": "Способности VortexOrb",
   "item.vortexorb.color_palette": "Палитра сфер",
   "screen.vortexorb.palette.title": "Выберите цвет сферы",
   "vortexorb.energy": "Энергия: %s",
@@ -25,5 +25,9 @@
   "vortexorb.color.16": "Светло-жёлтый",
   "vortexorb.color.17": "Серебристый",
   "vortexorb.color.18": "Малиновый",
-  "vortexorb.casting": "Создание сферы: %s сек."
+  "vortexorb.casting": "Создание сферы: %s сек.",
+  "item.vortexorb.ethereal_ether": "Потусторонний Эфир",
+  "screen.vortexorb.abilities.title": "Выберите способность",
+  "ability.vortexorb.orb": "Вихревая сфера",
+  "ability.vortexorb.bur": "Энергетический бур"
 }
