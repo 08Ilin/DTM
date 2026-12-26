@@ -36,6 +36,8 @@ public class VortexOrb {
     public static final float MAX_ENERGY = 100;
     public static final int COLORS = 19;
     public static final int CAST_TICKS = 30;
+    public static final int ABILITY_ORB = 0;
+    public static final int ABILITY_DRILL = 1;
 
     private static final Set<UUID> ACTIVE = new HashSet<>();
     private static final Map<UUID, Float> ENERGY = new HashMap<>();
@@ -45,6 +47,7 @@ public class VortexOrb {
     private static final Map<UUID, Integer> CASTING = new HashMap<>();
 
     public static final Map<Integer, Integer> VISIBLE = new HashMap<>();
+    public static final Map<Integer, Integer> VISIBLE_ABILITY = new HashMap<>();
     public static float clientEnergy = MAX_ENERGY;
     public static int clientColor = 0;
 
@@ -59,11 +62,18 @@ public class VortexOrb {
         });
 
         NeoForge.EVENT_BUS.addListener(this::onHit);
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer player
+                    && !player.getPersistentData().getBoolean("vortexorb_ability_chosen")) {
+                player.getPersistentData().putBoolean("vortexorb_ability_chosen", true);
+                PacketDistributor.sendToPlayer(player, new Packets.OpenAbilityScreen());
+            }
+        });
         NeoForge.EVENT_BUS.addListener(this::onTick);
         NeoForge.EVENT_BUS.addListener((PlayerEvent.StartTracking e) -> {
             if (e.getTarget() instanceof ServerPlayer target && ACTIVE.contains(target.getUUID())) {
                 PacketDistributor.sendToPlayer((ServerPlayer) e.getEntity(),
-                        new Packets.Sync(target.getId(), true, color(target)));
+                        new Packets.Sync(target.getId(), true, color(target), ability(target)));
             }
         });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
@@ -87,13 +97,18 @@ public class VortexOrb {
         return COLOR.getOrDefault(player.getUUID(), player.getPersistentData().getInt("vortexorb_color"));
     }
 
+    private static int ability(ServerPlayer player) {
+        return Math.max(ABILITY_ORB, Math.min(ABILITY_DRILL,
+                player.getPersistentData().getInt("vortexorb_ability")));
+    }
+
     private static float energy(ServerPlayer player) {
         return ENERGY.getOrDefault(player.getUUID(), MAX_ENERGY);
     }
 
     private static void sendSync(ServerPlayer player) {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
-                new Packets.Sync(player.getId(), ACTIVE.contains(player.getUUID()), color(player)));
+                new Packets.Sync(player.getId(), ACTIVE.contains(player.getUUID()), color(player), ability(player)));
     }
 
     private static void turnOff(ServerPlayer player) {
@@ -268,6 +283,17 @@ public class VortexOrb {
 
     private void registerPackets(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("3");
+        registrar.playToClient(Packets.OpenAbilityScreen.TYPE, Packets.OpenAbilityScreen.CODEC,
+                (packet, context) -> { if (FMLEnvironment.dist == Dist.CLIENT) ClientScreenHelper.openAbilityScreen(); });
+        registrar.playToServer(Packets.SelectAbility.TYPE, Packets.SelectAbility.CODEC, (packet, context) -> {
+            ServerPlayer player = (ServerPlayer) context.player();
+            int selected = Math.max(ABILITY_ORB, Math.min(ABILITY_DRILL, packet.ability()));
+            player.getPersistentData().putInt("vortexorb_ability", selected);
+            turnOff(player);
+            player.displayClientMessage(Component.translatable(selected == ABILITY_DRILL
+                    ? "ability.vortexorb.bur" : "ability.vortexorb.orb"), true);
+            sendSync(player);
+        });
         registrar.playToClient(Packets.OpenColorScreen.TYPE, Packets.OpenColorScreen.CODEC,
                 (packet, context) -> { if (FMLEnvironment.dist == Dist.CLIENT) ClientScreenHelper.openColorScreen(); });
         registrar.playToServer(Packets.ToggleOrb.TYPE, Packets.ToggleOrb.CODEC, (packet, context) -> {
@@ -313,8 +339,13 @@ public class VortexOrb {
             sendSync(player);
         });
         registrar.playToClient(Packets.Sync.TYPE, Packets.Sync.CODEC, (packet, context) -> {
-            if (packet.on()) VISIBLE.put(packet.entityId(), packet.color());
-            else VISIBLE.remove(packet.entityId());
+            if (packet.on()) {
+                VISIBLE.put(packet.entityId(), packet.color());
+                VISIBLE_ABILITY.put(packet.entityId(), packet.ability());
+            } else {
+                VISIBLE.remove(packet.entityId());
+                VISIBLE_ABILITY.remove(packet.entityId());
+            }
         });
         registrar.playToClient(Packets.Status.TYPE, Packets.Status.CODEC, (packet, context) -> {
             clientEnergy = packet.energy();
