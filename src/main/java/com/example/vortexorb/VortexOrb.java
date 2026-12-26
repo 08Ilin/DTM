@@ -53,6 +53,7 @@ public class VortexOrb {
     public static final Map<Integer, Integer> VISIBLE_ABILITY = new HashMap<>();
     public static float clientEnergy = MAX_ENERGY;
     public static int clientColor = 0;
+    public static int clientAbility = ABILITY_ORB;
 
     public VortexOrb(IEventBus modBus) {
         ModLoadingContext.get().getActiveContainer().registerConfig(ModConfig.Type.SERVER, Config.SPEC);
@@ -402,6 +403,7 @@ public class VortexOrb {
         registrar.playToClient(Packets.Status.TYPE, Packets.Status.CODEC, (packet, context) -> {
             clientEnergy = packet.energy();
             clientColor = packet.color();
+            clientAbility = packet.ability();
         });
         registrar.playToClient(Packets.CastStatus.TYPE, Packets.CastStatus.CODEC, (packet, context) -> {
             if (FMLEnvironment.dist == Dist.CLIENT) {
