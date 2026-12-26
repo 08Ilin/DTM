@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
@@ -49,7 +50,7 @@ public class VortexOrbClient {
             }
         }
     }
-    private static PlayerAnimationController createCastController(net.minecraft.world.entity.player.Player player) {
+    private static PlayerAnimationController createCastController(net.minecraft.client.player.AbstractClientPlayer player) {
         PlayerAnimationController controller = new PlayerAnimationController(player, (animationController, state, setter) -> PlayState.STOP);
         controller.setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL);
         controller.setFirstPersonConfiguration(new FirstPersonConfiguration(true, true, true, true));
