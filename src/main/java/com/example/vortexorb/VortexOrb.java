@@ -337,7 +337,7 @@ public class VortexOrb {
     }
 
     private void registerPackets(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("3");
+        var registrar = event.registrar("4");
         registrar.playToClient(Packets.OpenAbilityScreen.TYPE, Packets.OpenAbilityScreen.CODEC,
                 (packet, context) -> { if (FMLEnvironment.dist == Dist.CLIENT) ClientScreenHelper.openAbilityScreen(); });
         registrar.playToServer(Packets.SelectAbility.TYPE, Packets.SelectAbility.CODEC, (packet, context) -> {
