@@ -1,7 +1,7 @@
 {
   "key.vortexorb.toggle": "Activate Ability",
   "key.categories.vortexorb": "VortexOrb Abilities",
-  "item.vortexorb.color_palette": "Orb Palette",
+  "item.vortexorb.color_palette": "Energy Palette",
   "screen.vortexorb.palette.title": "Choose orb color",
   "vortexorb.energy": "Energy: %s",
   "vortexorb.no_energy": "Not enough energy",
@@ -29,5 +29,7 @@
   "item.vortexorb.ethereal_ether": "Ethereal Ether",
   "screen.vortexorb.abilities.title": "Choose an ability",
   "ability.vortexorb.orb": "Vortex Orb",
-  "ability.vortexorb.bur": "Energy Drill"
+  "ability.vortexorb.bur": "Energy Drill",
+  "screen.vortexorb.palette.orb": "Choose orb color",
+  "screen.vortexorb.palette.drill": "Choose drill color"
 }
