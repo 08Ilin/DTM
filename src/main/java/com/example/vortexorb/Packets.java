@@ -78,11 +78,12 @@ public final class Packets {
         public CustomPacketPayload.Type<CastStatus> type() { return TYPE; }
     }
 
-    public record Status(float energy, int color) implements CustomPacketPayload {
+    public record Status(float energy, int color, int ability) implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<Status> TYPE = Packets.type("status");
         public static final StreamCodec<RegistryFriendlyByteBuf, Status> CODEC = StreamCodec.composite(
                 ByteBufCodecs.FLOAT, Status::energy,
                 ByteBufCodecs.VAR_INT, Status::color,
+                ByteBufCodecs.VAR_INT, Status::ability,
                 Status::new);
 
         @Override
