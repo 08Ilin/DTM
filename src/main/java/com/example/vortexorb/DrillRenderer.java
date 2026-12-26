@@ -6,7 +6,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import org.joml.Matrix4f;
 
-/** A tapered, rotating energy drill with branching electrical sparks. */
+/** A compact, elongated conical energy drill with traveling electrical sparks. */
 public final class DrillRenderer {
     private DrillRenderer() {}
 
@@ -16,29 +16,51 @@ public final class DrillRenderer {
         VertexConsumer out = buffers.getBuffer(RenderType.lightning());
         Matrix4f m = pose.last().pose();
 
-        // The core sits inside the arm volume. Its fixed, narrow ribs let the
-        // player's skin remain visible while colored energy flows around it.
-        for (int rail = 0; rail < 4; rail++) {
-            float angle = rail * (float)(Math.PI / 2.0);
-            for (int i = 0; i < 36; i++) {
-                float t0 = i / 36.0F, t1 = (i + 1) / 36.0F;
-                float taper0 = 0.78F + 0.22F * (float)Math.sin(t0 * Math.PI);
-                float taper1 = 0.78F + 0.22F * (float)Math.sin(t1 * Math.PI);
-                float radius0 = scale * 0.135F * taper0;
-                float radius1 = scale * 0.135F * taper1;
+        // A compact, elongated cone. Its full length and maximum width stay
+        // within the previous model's bounds; only the silhouette changes.
+        // The broad end is near the shoulder, narrowing continuously to the tip.
+        final int sides = 16;
+        final int sections = 36;
+        for (int side = 0; side < sides; side++) {
+            float a0 = (float)(side * Math.PI * 2.0 / sides);
+            float a1 = (float)((side + 1) * Math.PI * 2.0 / sides);
+            for (int i = 0; i < sections; i++) {
+                float t0 = i / (float)sections;
+                float t1 = (i + 1) / (float)sections;
+                float radius0 = scale * 0.135F * (1.0F - t0);
+                float radius1 = scale * 0.135F * (1.0F - t1);
                 float z0 = scale * (0.92F - 2.30F * t0);
                 float z1 = scale * (0.92F - 2.30F * t1);
-                float x0 = (float)Math.cos(angle) * radius0;
-                float y0 = (float)Math.sin(angle) * radius0;
-                float x1 = (float)Math.cos(angle) * radius1;
-                float y1 = (float)Math.sin(angle) * radius1;
-                vertex(out, m, x0, y0, z0, r, g, b, 110);
-                vertex(out, m, x1, y1, z1, r, g, b, 110);
-                vertex(out, m, x1 * 0.72F, y1 * 0.72F, z1, 225, 245, 255, 85);
-                vertex(out, m, x0 * 0.72F, y0 * 0.72F, z0, 225, 245, 255, 85);
+                float x00 = (float)Math.cos(a0) * radius0;
+                float y00 = (float)Math.sin(a0) * radius0;
+                float x01 = (float)Math.cos(a1) * radius0;
+                float y01 = (float)Math.sin(a1) * radius0;
+                float x10 = (float)Math.cos(a0) * radius1;
+                float y10 = (float)Math.sin(a0) * radius1;
+                float x11 = (float)Math.cos(a1) * radius1;
+                float y11 = (float)Math.sin(a1) * radius1;
+                int alpha0 = 105 + (int)(35.0F * (1.0F - t0));
+                int alpha1 = 105 + (int)(35.0F * (1.0F - t1));
+                vertex(out, m, x00, y00, z0, r, g, b, alpha0);
+                vertex(out, m, x01, y01, z0, r, g, b, alpha0);
+                vertex(out, m, x11, y11, z1, 225, 245, 255, alpha1);
+                vertex(out, m, x10, y10, z1, r, g, b, alpha1);
             }
         }
 
+        // A thin luminous spine emphasizes the cone's pointed silhouette.
+        for (int i = 0; i < sections; i++) {
+            float t0 = i / (float)sections;
+            float t1 = (i + 1) / (float)sections;
+            float radius0 = scale * 0.035F * (1.0F - t0);
+            float radius1 = scale * 0.035F * (1.0F - t1);
+            float z0 = scale * (0.92F - 2.30F * t0);
+            float z1 = scale * (0.92F - 2.30F * t1);
+            vertex(out, m, -radius0, 0.0F, z0, 235, 250, 255, 180);
+            vertex(out, m, radius0, 0.0F, z0, 235, 250, 255, 180);
+            vertex(out, m, radius1, 0.0F, z1, 255, 255, 255, 220);
+            vertex(out, m, -radius1, 0.0F, z1, 255, 255, 255, 220);
+        }
         // Electrical sparks travel from the drill tip (t=1) toward the shoulder (t=0).
         // Each streak is a short, jagged bolt with a bright head and fading tail.
         for (int i = 0; i < 9; i++) {
