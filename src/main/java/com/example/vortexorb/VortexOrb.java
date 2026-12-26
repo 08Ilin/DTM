@@ -37,7 +37,8 @@ public class VortexOrb {
 
     public static final float MAX_ENERGY = 100;
     public static final int COLORS = 19;
-    public static final int CAST_TICKS = 30;
+    public static final int CAST_TICKS = 24;
+    public static final int DRILL_CAST_TICKS = 20;
     public static final int ABILITY_ORB = 0;
     public static final int ABILITY_DRILL = 1;
 
@@ -124,6 +125,10 @@ public class VortexOrb {
                 player.getPersistentData().getInt("vortexorb_ability")));
     }
 
+    private static int castTicks(ServerPlayer player) {
+        return ability(player) == ABILITY_DRILL ? DRILL_CAST_TICKS : CAST_TICKS;
+    }
+
     private static float energy(ServerPlayer player) {
         return ENERGY.getOrDefault(player.getUUID(), MAX_ENERGY);
     }
@@ -141,6 +146,7 @@ public class VortexOrb {
     private void onTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !player.isAlive()) return;
         UUID playerId = player.getUUID();
+        int castDuration = castTicks(player);
         Integer castLeft = CASTING.get(playerId);
         if (castLeft != null) {
             if (!player.getMainHandItem().isEmpty()) {
@@ -164,11 +170,11 @@ public class VortexOrb {
                     double px = player.getX() + Math.cos(angle) * radius;
                     double pz = player.getZ() + Math.sin(angle) * radius;
                     player.serverLevel().sendParticles(ParticleTypes.END_ROD,
-                            px, player.getY() + 1.0D + (CAST_TICKS - castLeft) * 0.012D, pz,
+                            px, player.getY() + 1.0D + (castDuration - castLeft) * 0.012D, pz,
                             2, 0.025, 0.04, 0.025, 0.015);
                 }
                 if (player.tickCount % 2 == 0) {
-                    PacketDistributor.sendToPlayer(player, new Packets.CastStatus(castLeft - 1, CAST_TICKS));
+                    PacketDistributor.sendToPlayer(player, new Packets.CastStatus(castLeft - 1, castDuration));
                 }
             }
         }
@@ -265,7 +271,7 @@ public class VortexOrb {
             turnOff(player);
 
             Vec3 dash = target.position().subtract(player.position()).normalize();
-            player.setDeltaMovement(dash.x * 1.85D, Math.max(0.12D, dash.y * 0.65D), dash.z * 1.85D);
+            player.setDeltaMovement(dash.x * 2.35D, Math.max(0.12D, dash.y * 0.65D), dash.z * 2.35D);
             player.fallDistance = 0.0F;
             player.setOnGround(false);
             player.hurtMarked = true;
@@ -376,8 +382,9 @@ public class VortexOrb {
                 float activationCost = Config.HIT_COST.get().floatValue();
                 ENERGY.put(id, Math.max(0.0F, energy(player) - activationCost));
                 ACTIVATION_REFUND.put(id, activationCost);
-                CASTING.put(id, CAST_TICKS);
-                PacketDistributor.sendToPlayer(player, new Packets.CastStatus(CAST_TICKS, CAST_TICKS));
+                int duration = castTicks(player);
+                CASTING.put(id, duration);
+                PacketDistributor.sendToPlayer(player, new Packets.CastStatus(duration, duration));
                 player.serverLevel().playSound(null, player.blockPosition(),
                         SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.5F, 1.3F);
             } else {
