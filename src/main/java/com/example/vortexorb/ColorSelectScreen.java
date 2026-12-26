@@ -9,7 +9,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 public class ColorSelectScreen extends Screen {
     public ColorSelectScreen() {
-        super(Component.translatable("screen.vortexorb.palette.title"));
+        super(Component.translatable(VortexOrb.clientAbility == VortexOrb.ABILITY_DRILL
+                ? "screen.vortexorb.palette.drill" : "screen.vortexorb.palette.orb"));
     }
 
     @Override
