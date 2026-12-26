@@ -104,6 +104,7 @@ public class VortexOrbClient {
             VortexOrb.VISIBLE_ABILITY.clear();
             VortexOrb.clientEnergy = VortexOrb.MAX_ENERGY;
             VortexOrb.clientColor = 0;
+            VortexOrb.clientAbility = VortexOrb.ABILITY_ORB;
         });
 
         NeoForge.EVENT_BUS.addListener((RenderGuiEvent.Post e) -> {
@@ -184,7 +185,7 @@ public class VortexOrbClient {
             float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
             float scale = casting ? 0.055F + 0.265F * Mth.clamp(progress, 0.0F, 1.0F) : 0.32F;
             float time = net.minecraft.Util.getMillis() * 0.02F;
-            int ability = VortexOrb.VISIBLE_ABILITY.getOrDefault(player.getId(), VortexOrb.ABILITY_ORB);
+            int ability = VortexOrb.VISIBLE_ABILITY.getOrDefault(player.getId(), VortexOrb.clientAbility);
             if (ability == VortexOrb.ABILITY_DRILL) {
                 DrillRenderer.render(pose, e.getMultiBufferSource(), time, casting ? scale * 1.1F : 0.34F, color);
             } else {
