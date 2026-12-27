@@ -11,6 +11,35 @@ public final class Packets {
         return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, name));
     }
 
+    public record RequestMastery() implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<RequestMastery> TYPE = Packets.type("request_mastery");
+        public static final StreamCodec<RegistryFriendlyByteBuf, RequestMastery> CODEC = StreamCodec.unit(new RequestMastery());
+        @Override public CustomPacketPayload.Type<RequestMastery> type() { return TYPE; }
+    }
+
+    public record BuyMastery(int skill) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<BuyMastery> TYPE = Packets.type("buy_mastery");
+        public static final StreamCodec<RegistryFriendlyByteBuf, BuyMastery> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, BuyMastery::skill, BuyMastery::new);
+        @Override public CustomPacketPayload.Type<BuyMastery> type() { return TYPE; }
+    }
+
+    public record SyncMastery(int level, int points, int[] ranks) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<SyncMastery> TYPE = Packets.type("sync_mastery");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SyncMastery> CODEC = StreamCodec.of(
+                (buf, packet) -> {
+                    buf.writeVarInt(packet.level()); buf.writeVarInt(packet.points());
+                    for (int i = 0; i < 9; i++) buf.writeVarInt(i < packet.ranks().length ? packet.ranks()[i] : 0);
+                },
+                buf -> {
+                    int level = buf.readVarInt(), points = buf.readVarInt();
+                    int[] ranks = new int[9];
+                    for (int i = 0; i < 9; i++) ranks[i] = buf.readVarInt();
+                    return new SyncMastery(level, points, ranks);
+                });
+        @Override public CustomPacketPayload.Type<SyncMastery> type() { return TYPE; }
+    }
+
     public record ToggleOrb() implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<ToggleOrb> TYPE = Packets.type("toggle_orb");
         public static final StreamCodec<RegistryFriendlyByteBuf, ToggleOrb> CODEC =
@@ -78,12 +107,13 @@ public final class Packets {
         public CustomPacketPayload.Type<CastStatus> type() { return TYPE; }
     }
 
-    public record Status(float energy, int color, int ability) implements CustomPacketPayload {
+    public record Status(float energy, int color, int ability, float maxEnergy) implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<Status> TYPE = Packets.type("status");
         public static final StreamCodec<RegistryFriendlyByteBuf, Status> CODEC = StreamCodec.composite(
                 ByteBufCodecs.FLOAT, Status::energy,
                 ByteBufCodecs.VAR_INT, Status::color,
                 ByteBufCodecs.VAR_INT, Status::ability,
+                ByteBufCodecs.FLOAT, Status::maxEnergy,
                 Status::new);
 
         @Override

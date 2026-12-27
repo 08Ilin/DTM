@@ -31,6 +31,7 @@ import com.zigythebird.playeranimcore.enums.PlayState;
 public class VortexOrbClient {
     private static int castTicksLeft = 0;
     private static int castTotalTicks = VortexOrb.CAST_TICKS;
+    private static final KeyMapping MASTERY_KEY = new KeyMapping("key.vortexorb.mastery", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.vortexorb");
     private static final ResourceLocation CAST_ANIMATION_ID = ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, "cast_cross_arms");
     private static final ResourceLocation DRILL_CAST_ANIMATION_ID = ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, "drill_cast");
 
@@ -73,7 +74,7 @@ public class VortexOrbClient {
     }
 
     public VortexOrbClient(IEventBus modBus) {
-        modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(KEY));
+        modBus.addListener((RegisterKeyMappingsEvent e) -> { e.register(KEY); e.register(MASTERY_KEY); });
 
         // Add a real player render layer so the orb is drawn with the entity transform
         // and the final animated hand pose, exactly like vanilla held items.
@@ -93,6 +94,7 @@ public class VortexOrbClient {
         ));
 
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
+            while (MASTERY_KEY.consumeClick()) { if (Minecraft.getInstance().player != null) ClientScreenHelper.openMasteryScreen(); }
             while (KEY.consumeClick()) {
                 if (Minecraft.getInstance().player != null) {
                     PacketDistributor.sendToServer(new Packets.ToggleOrb());
@@ -107,6 +109,8 @@ public class VortexOrbClient {
             VortexOrb.VISIBLE.clear();
             VortexOrb.VISIBLE_ABILITY.clear();
             VortexOrb.clientEnergy = VortexOrb.MAX_ENERGY;
+            VortexOrb.clientMaxEnergy = VortexOrb.MAX_ENERGY;
+            VortexOrb.clientMaxEnergy = VortexOrb.MAX_ENERGY;
             VortexOrb.clientColor = 0;
             VortexOrb.clientAbility = VortexOrb.ABILITY_ORB;
         });
@@ -115,7 +119,7 @@ public class VortexOrbClient {
             var mc = Minecraft.getInstance();
             if (mc.player == null || mc.options.hideGui) return;
             if (!VortexOrb.VISIBLE.containsKey(mc.player.getId())
-                    && VortexOrb.clientEnergy >= VortexOrb.MAX_ENERGY && castTicksLeft <= 0) return;
+                    && VortexOrb.clientEnergy >= VortexOrb.clientMaxEnergy && castTicksLeft <= 0) return;
             var gui = e.getGuiGraphics();
             if (castTicksLeft > 0) {
                 int barWidth = 132;
@@ -136,7 +140,8 @@ public class VortexOrbClient {
             int panelY = gui.guiHeight() - 34;
             int panelWidth = 112;
             int panelHeight = 28;
-            int energy = Mth.clamp(Math.round(VortexOrb.clientEnergy), 0, 100);
+            int maxEnergy = Math.max(1, Math.round(VortexOrb.clientMaxEnergy));
+            int energy = Mth.clamp(Math.round(VortexOrb.clientEnergy), 0, maxEnergy);
             int orbColor = OrbRenderer.argb(VortexOrb.clientColor);
 
             // Compact dark glass panel with a subtle frame.
@@ -145,7 +150,7 @@ public class VortexOrbClient {
             gui.fill(x + 4, panelY + 4, x + panelWidth - 4, panelY + 5, 0x553D536B);
             gui.drawString(mc.font, Component.literal("✦"), x + 5, panelY + 7, orbColor, false);
             gui.drawString(mc.font, Component.literal("ENERGY"), x + 17, panelY + 4, 0xFFE2EDF8, false);
-            String value = energy + "/100";
+            String value = energy + "/" + maxEnergy;
             gui.drawString(mc.font, value, x + panelWidth - 5 - mc.font.width(value),
                     panelY + 4, 0xFFFFFFFF, false);
 
@@ -156,7 +161,7 @@ public class VortexOrbClient {
             int segmentHeight = 7;
             for (int i = 0; i < 5; i++) {
                 int sx = x + 5 + i * (segmentWidth + segmentGap);
-                int pointsInSegment = Mth.clamp(energy - i * 20, 0, 20);
+                int pointsInSegment = Mth.clamp(Math.round((energy - i * (maxEnergy / 5.0F)) / (maxEnergy / 5.0F) * 20.0F), 0, 20);
                 int fillWidth = Math.round(segmentWidth * pointsInSegment / 20.0F);
                 gui.fill(sx, segmentY, sx + segmentWidth, segmentY + segmentHeight, 0xFF263548);
                 if (fillWidth > 0) {

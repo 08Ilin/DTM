@@ -7,6 +7,8 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.IntegerArgumentType;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -24,6 +26,8 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
@@ -53,6 +57,7 @@ public class VortexOrb {
     public static final Map<Integer, Integer> VISIBLE = new HashMap<>();
     public static final Map<Integer, Integer> VISIBLE_ABILITY = new HashMap<>();
     public static float clientEnergy = MAX_ENERGY;
+    public static float clientMaxEnergy = MAX_ENERGY;
     public static int clientColor = 0;
     public static int clientAbility = ABILITY_ORB;
 
@@ -68,6 +73,8 @@ public class VortexOrb {
         });
 
         NeoForge.EVENT_BUS.addListener(this::onHit);
+        NeoForge.EVENT_BUS.addListener(this::onDeath);
+        NeoForge.EVENT_BUS.addListener(this::registerCommands);
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer player
                     && !player.getPersistentData().getBoolean("vortexorb_ability_chosen")) {
@@ -130,7 +137,7 @@ public class VortexOrb {
     }
 
     private static float energy(ServerPlayer player) {
-        return ENERGY.getOrDefault(player.getUUID(), MAX_ENERGY);
+        return ENERGY.getOrDefault(player.getUUID(), MasteryData.maxEnergy(player));
     }
 
     private static void sendSync(ServerPlayer player) {
@@ -152,7 +159,7 @@ public class VortexOrb {
             if (!player.getMainHandItem().isEmpty()) {
                 CASTING.remove(playerId);
                 float refund = ACTIVATION_REFUND.getOrDefault(playerId, 0.0F);
-                ENERGY.put(playerId, Math.min(MAX_ENERGY, energy(player) + refund));
+                ENERGY.put(playerId, Math.min(MasteryData.maxEnergy(player), energy(player) + refund));
                 ACTIVATION_REFUND.remove(playerId);
                 PacketDistributor.sendToPlayer(player, new Packets.CastStatus(0, CAST_TICKS));
             } else if (castLeft <= 1) {
@@ -189,9 +196,9 @@ public class VortexOrb {
         }
         boolean casting = CASTING.containsKey(playerId);
         float energyChange = active
-                ? -Config.DRAIN.get() / 20.0F
-                : (casting ? 0.0F : Config.REGEN.get() / 20.0F);
-        float value = Math.max(0, Math.min(MAX_ENERGY, energy(player) + energyChange));
+                ? -Config.DRAIN.get() * MasteryData.drain(player) / 20.0F
+                : (casting ? 0.0F : MasteryData.regen(player) / 20.0F);
+        float value = Math.max(0, Math.min(MasteryData.maxEnergy(player), energy(player) + energyChange));
         ENERGY.put(player.getUUID(), value);
         if (active && value <= 0) turnOff(player);
         if (active) {
@@ -209,7 +216,7 @@ public class VortexOrb {
             if (ability(player) == ABILITY_ORB && Config.PULL.get() && player.tickCount % 10 == 0) pullNearby(player);
         }
         if (player.tickCount % 4 == 0) {
-            PacketDistributor.sendToPlayer(player, new Packets.Status(value, color(player), ability(player)));
+            PacketDistributor.sendToPlayer(player, new Packets.Status(value, color(player), ability(player), MasteryData.maxEnergy(player)));
         }
     }
 
@@ -254,7 +261,8 @@ public class VortexOrb {
         turnOff(player);
 
         // A falling smash launches the attacker upward, similar to a mace smash.
-        if (player.fallDistance > 1.5F && player.getDeltaMovement().y < 0.0D) {
+        boolean fallingSmash = player.fallDistance > 1.5F && player.getDeltaMovement().y < 0.0D;
+        if (fallingSmash) {
             double launch = 0.85D + Math.min(player.fallDistance * 0.04D, 0.75D);
             player.setDeltaMovement(player.getDeltaMovement().x, launch, player.getDeltaMovement().z);
             player.fallDistance = 0.0F;
@@ -263,22 +271,23 @@ public class VortexOrb {
         }
 
         LivingEntity target = event.getEntity();
-        float damage = Config.DAMAGE.get().floatValue();
+        if (fallingSmash) target.getPersistentData().putString("vortexorb_skyfall_owner", player.getUUID().toString());
+        float damage = Config.DAMAGE.get().floatValue() + MasteryData.rank(player, 0) * 10.0F;
         float explosionDamage = Config.EXPLOSION_DAMAGE.get().floatValue();
 
         if (ability(player) == ABILITY_DRILL) {
-            event.setAmount(Math.max(1.0F, damage * 0.65F));
+            event.setAmount(Math.max(1.0F, damage * MasteryData.drillDamageMultiplier(player)));
             ACTIVATION_REFUND.remove(player.getUUID());
             turnOff(player);
 
             Vec3 dash = target.position().subtract(player.position()).normalize();
-            player.setDeltaMovement(dash.x * 2.35D, Math.max(0.12D, dash.y * 0.65D), dash.z * 2.35D);
+            player.setDeltaMovement(dash.x * MasteryData.drillDash(player), Math.max(0.12D, dash.y * 0.65D), dash.z * MasteryData.drillDash(player));
             player.fallDistance = 0.0F;
             player.setOnGround(false);
             player.hurtMarked = true;
 
             if (!(target instanceof Player)) {
-                STUNNED.put(target.getUUID(), 40);
+                STUNNED.put(target.getUUID(), MasteryData.drillStun(player));
                 target.setDeltaMovement(Vec3.ZERO);
                 target.hurtMarked = true;
             }
@@ -299,7 +308,7 @@ public class VortexOrb {
             target.hurt(player.damageSources().indirectMagic(player, player), explosionDamage);
         }
 
-        double radius = Config.RADIUS.get();
+        double radius = Config.RADIUS.get() + MasteryData.rank(player, 1);
         var around = player.serverLevel().getEntitiesOfClass(LivingEntity.class,
                 target.getBoundingBox().inflate(radius),
                 e -> e != player && e != target && e.isAlive()
@@ -314,7 +323,7 @@ public class VortexOrb {
             other.knockback(2.8, -dx, -dz);
             other.hurtMarked = true;
         }
-        target.knockback(3.5, player.getX() - target.getX(), player.getZ() - target.getZ());
+        target.knockback(MasteryData.orbKnockback(player), player.getX() - target.getX(), player.getZ() - target.getZ());
 
         // A compact vortex burst: central flash, expanding dust ring and three
         // spiralling streams of energy around the impact point.
@@ -348,8 +357,77 @@ public class VortexOrb {
                 SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.8F, 0.65F);
     }
 
+    private void registerCommands(RegisterCommandsEvent event) {
+        java.util.function.Predicate<net.minecraft.commands.CommandSourceStack> allowed = source ->
+                source.hasPermission(2) || (source.getEntity() instanceof ServerPlayer p && p.getAbilities().instabuild);
+        event.getDispatcher().register(Commands.literal("level").requires(allowed)
+                .then(Commands.literal("add").then(Commands.argument("amount", IntegerArgumentType.integer(1, 100))
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            int before = MasteryData.level(player);
+                            MasteryData.addLevels(player, IntegerArgumentType.getInteger(ctx, "amount"));
+                            int after = MasteryData.level(player);
+                            ctx.getSource().sendSuccess(() -> Component.literal("Уровень персонажа: " + before + " → " + after + "/5"), true);
+                            return after - before;
+                        }))));
+        event.getDispatcher().register(Commands.literal("mastery").requires(allowed)
+                .then(Commands.literal("add").then(Commands.argument("amount", IntegerArgumentType.integer(1, 100000))
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            int before = MasteryData.points(player);
+                            MasteryData.addPoints(player, IntegerArgumentType.getInteger(ctx, "amount"));
+                            int gained = MasteryData.points(player) - before;
+                            ctx.getSource().sendSuccess(() -> Component.literal("Добавлено очков мастерства: " + gained
+                                    + ". Всего: " + MasteryData.points(player)), true);
+                            return gained;
+                        }))));
+    }
+
+    private void onDeath(LivingDeathEvent event) {
+        if (event.getEntity().getMaxHealth() >= 100.0F
+                && event.getSource().getEntity() instanceof ServerPlayer bossKiller) {
+            MasteryData.addPoints(bossKiller, 1);
+            bossKiller.displayClientMessage(Component.literal("Победа над сильным противником! +1 очко мастерства"), false);
+        }
+        String owner = event.getEntity().getPersistentData().getString("vortexorb_skyfall_owner");
+        if (!owner.isEmpty() && event.getEntity().level() instanceof net.minecraft.server.level.ServerLevel level) {
+            try {
+                ServerPlayer player = level.getServer().getPlayerList().getPlayer(UUID.fromString(owner));
+                if (player != null) {
+                    int progress = player.getPersistentData().getInt("vortexorb_skyfall_kills") + 1;
+                    if (progress >= 10) {
+                        MasteryData.addPoints(player, 1);
+                        player.getPersistentData().putInt("vortexorb_skyfall_kills", 0);
+                        player.displayClientMessage(Component.literal("Задание выполнено: 10 убийств с высоты! +1 очко мастерства"), false);
+                    } else {
+                        player.getPersistentData().putInt("vortexorb_skyfall_kills", progress);
+                        player.displayClientMessage(Component.literal("Задание «Удар с высоты»: " + progress + "/10"), true);
+                    }
+                }
+            } catch (IllegalArgumentException ignored) { }
+        }
+    }
+
+    private void sendMastery(ServerPlayer player) {
+        int[] ranks = new int[9];
+        for (int i = 0; i < ranks.length; i++) ranks[i] = MasteryData.rank(player, i);
+        PacketDistributor.sendToPlayer(player, new Packets.SyncMastery(
+                MasteryData.level(player), MasteryData.points(player), ranks));
+    }
+
     private void registerPackets(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("4");
+        registrar.playToServer(Packets.RequestMastery.TYPE, Packets.RequestMastery.CODEC,
+                (packet, context) -> sendMastery((ServerPlayer) context.player()));
+        registrar.playToServer(Packets.BuyMastery.TYPE, Packets.BuyMastery.CODEC, (packet, context) -> {
+            ServerPlayer player = (ServerPlayer) context.player();
+            boolean bought = MasteryData.buy(player, packet.skill());
+            player.displayClientMessage(Component.literal(bought ? "Навык открыт!" : "Недостаточно очков или уровня."), true);
+            sendMastery(player);
+        });
+        registrar.playToClient(Packets.SyncMastery.TYPE, Packets.SyncMastery.CODEC,
+                (packet, context) -> { if (FMLEnvironment.dist == Dist.CLIENT)
+                    ClientScreenHelper.syncMastery(packet.level(), packet.points(), packet.ranks()); });
         registrar.playToClient(Packets.OpenAbilityScreen.TYPE, Packets.OpenAbilityScreen.CODEC,
                 (packet, context) -> { if (FMLEnvironment.dist == Dist.CLIENT) ClientScreenHelper.openAbilityScreen(); });
         registrar.playToServer(Packets.SelectAbility.TYPE, Packets.SelectAbility.CODEC, (packet, context) -> {
@@ -361,7 +439,7 @@ public class VortexOrb {
             player.displayClientMessage(Component.translatable(selected == ABILITY_DRILL
                     ? "ability.vortexorb.bur" : "ability.vortexorb.orb"), true);
             sendSync(player);
-            PacketDistributor.sendToPlayer(player, new Packets.Status(energy(player), color(player), selected));
+            PacketDistributor.sendToPlayer(player, new Packets.Status(energy(player), color(player), selected, MasteryData.maxEnergy(player)));
         });
         registrar.playToClient(Packets.OpenColorScreen.TYPE, Packets.OpenColorScreen.CODEC,
                 (packet, context) -> { if (FMLEnvironment.dist == Dist.CLIENT) ClientScreenHelper.openColorScreen(); });
@@ -419,6 +497,7 @@ public class VortexOrb {
         });
         registrar.playToClient(Packets.Status.TYPE, Packets.Status.CODEC, (packet, context) -> {
             clientEnergy = packet.energy();
+            clientMaxEnergy = packet.maxEnergy();
             clientColor = packet.color();
             clientAbility = packet.ability();
         });

@@ -10,6 +10,10 @@ public final class ClientScreenHelper {
         Minecraft.getInstance().setScreen(new AbilitySelectScreen());
     }
 
+    public static void openMasteryScreen() { Minecraft.getInstance().setScreen(new MasteryScreen()); }
+    public static void syncMastery(int level, int points, int[] ranks) {
+        if (Minecraft.getInstance().screen instanceof MasteryScreen screen) screen.setData(level, points, ranks);
+    }
     public static void openColorScreen() {
         Minecraft.getInstance().setScreen(new ColorSelectScreen());
     }
