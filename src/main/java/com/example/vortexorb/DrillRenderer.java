@@ -5,139 +5,164 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 
 /**
- * First-person, hand-formed energy drill. The palm/forearm remain full size
- * while the energy cone grows from the palm during casting.
+ * Smooth energy drill renderer matching the 1.3.1 visual design:
+ * layered tapered core, rotating spirals, rings and small energy sparks.
  */
 public final class DrillRenderer {
-    private static final ResourceLocation TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, "textures/item/vortex_energy.png");
+    private static final float TAU = (float) (Math.PI * 2.0);
 
     private DrillRenderer() {}
 
-    public static void render(PoseStack pose, MultiBufferSource buffers, float time, float growthProgress, int color, float modelScale, float modelYawDegrees) {
+    public static void render(PoseStack pose, MultiBufferSource buffers, float time,
+                              float growthProgress, int color, float modelScale,
+                              float modelYawDegrees) {
+        // RenderHandEvent draws the first-person model in its own transform.
+        // Suppress the RenderArmEvent copy to avoid drawing it twice.
+        if (FirstPerson.fromArmEvent()) return;
+
         int argb = OrbRenderer.argb(color);
         int red = (argb >>> 16) & 255;
         int green = (argb >>> 8) & 255;
         int blue = argb & 255;
-        float grow = 0.25F + 0.75F * Math.min(1.0F, Math.max(0.0F, growthProgress / 0.62F));
+        int[] base = {red, green, blue};
+        int[] light = {(red + 510) / 3, (green + 510) / 3, (blue + 510) / 3};
+        float grow = 0.25F + 0.75F * Math.max(0.0F,
+                Math.min(1.0F, growthProgress / 0.62F));
 
         pose.pushPose();
-        // Blockbench model points along +Z; turn it so the drill projects out
-        // from the palm into the player's view (-Z), with the forearm behind it.
         pose.mulPose(Axis.YP.rotationDegrees(modelYawDegrees));
-        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(TEXTURE));
-        Matrix4f matrix = pose.last().pose();
+        Pen pen = new Pen(buffers.getBuffer(RenderType.lightning()),
+                pose.last().pose(), modelScale, grow);
 
-        // Forearm, wrist and palm are fixed-size and sit directly over the vanilla arm.
-        box(out, matrix, -3, -3, -12, 3, 3, 0, modelScale, 1.0F, 0.0F, red, green, blue, 220, time);
-        box(out, matrix, -2.7F, -2.7F, -1, 2.7F, 2.7F, 3, modelScale, 1.0F, 0.0F, red, green, blue, 235, time);
-        box(out, matrix, -3, -2.5F, 2, 3, 2.5F, 7, modelScale, 1.0F, 0.0F, red, green, blue, 245, time);
-        box(out, matrix, -4, -2, 3, -2, 1, 6, modelScale, 1.0F, 0.0F, red, green, blue, 225, time);
-        for (int finger = 0; finger < 4; finger++) {
-            float x = -2.8F + finger * 1.5F;
-            box(out, matrix, x, -1.8F, 6, x + 1.1F, 1.5F, 10.5F,
-                    modelScale, 1.0F, 0.0F, red, green, blue, 225, time);
+        float pulse = 1.0F + 0.07F * (float) Math.sin(time * 0.45F);
+        cone(pen, time, 0.75F * pulse, 21.0F, light, 130);
+        cone(pen, -time * 0.7F, 1.45F * pulse, 19.5F, base, 75);
+        cone(pen, time * 0.5F, 2.25F * pulse, 17.5F, base, 34);
+
+        for (int i = 0; i < 4; i++) {
+            float phase = i * TAU / 4.0F + time * 0.42F;
+            spiral(pen, phase, 2.9F, 5.0F, 23.5F, 1.35F, 0.42F,
+                    (i % 2 == 0) ? light : base, 165);
         }
-        box(out, matrix, -1.7F, -1.7F, 6.5F, 1.7F, 1.7F, 9.5F,
-                modelScale, 1.0F, 0.0F, red, green, blue, 255, time);
-
-        // The conical core grows forward from the palm; its base never leaves the hand.
-        box(out, matrix, -1.35F, -1.35F, 9, 1.35F, 1.35F, 14,
-                modelScale, grow, 8.5F, red, green, blue, 255, time);
-        box(out, matrix, -0.95F, -0.95F, 14, 0.95F, 0.95F, 19,
-                modelScale, grow, 8.5F, red, green, blue, 250, time);
-        box(out, matrix, -0.12F, -0.12F, 19, 0.12F, 0.12F, 23,
-                modelScale, grow, 8.5F, 245, 252, 255, 255, time);
-
-        // Two animated helical energy bands around the core.
-        for (int strand = 0; strand < 2; strand++) {
-            float phase = strand * (float)Math.PI;
-            for (int i = 0; i < 18; i++) {
-                float t0 = i / 18.0F;
-                float t1 = (i + 1) / 18.0F;
-                float a0 = time * 0.045F + t0 * (float)Math.PI * 4.0F + phase;
-                float a1 = time * 0.045F + t1 * (float)Math.PI * 4.0F + phase;
-                float z0 = 9.0F + 10.0F * t0;
-                float z1 = 9.0F + 10.0F * t1;
-                float radius0 = 1.75F * (1.0F - t0 * 0.82F);
-                float radius1 = 1.75F * (1.0F - t1 * 0.82F);
-                float x0 = (float)Math.cos(a0) * radius0;
-                float y0 = (float)Math.sin(a0) * radius0;
-                float x1 = (float)Math.cos(a1) * radius1;
-                float y1 = (float)Math.sin(a1) * radius1;
-                lineBox(out, matrix, x0, y0, z0, x1, y1, z1, 0.075F,
-                        modelScale, grow, red, green, blue, time);
-            }
+        for (int i = 0; i < 5; i++) {
+            float phase = i * TAU / 5.0F - time * 0.23F;
+            spiral(pen, phase, 3.7F, -11.0F, 9.0F, 0.8F, 0.55F, base, 60);
+        }
+        for (int i = 0; i < 3; i++) {
+            float t = (time * 0.035F + i / 3.0F) % 1.0F;
+            float z = 8.0F + 13.0F * t;
+            float radius = 3.4F * (1.0F - t) + 0.5F;
+            int alpha = (int) (130.0F * Math.sin(t * (float) Math.PI));
+            ring(pen, z, radius, 0.22F, light, alpha);
         }
 
-        // Short lightning branches around the outer edge.
-        for (int i = 0; i < 8; i++) {
-            float a = i * (float)Math.PI / 4.0F + time * 0.025F;
-            float z = 10.0F + (i % 4) * 2.2F;
-            float x = (float)Math.cos(a) * 2.0F;
-            float y = (float)Math.sin(a) * 2.0F;
-            lineBox(out, matrix, x, y, z, x * 1.45F, y * 1.45F + 0.25F, z + 0.8F,
-                    0.055F, modelScale, grow, 230, 248, 255, time);
+        for (int i = 0; i < 14; i++) {
+            float t = (time * 0.028F + i * 0.618F) % 1.0F;
+            float angle = i * 2.4F + time * 0.18F;
+            float radius = 3.6F - 2.4F * t;
+            float x = radius * cos(angle);
+            float y = radius * sin(angle);
+            float z = 4.0F + 19.0F * t;
+            int alpha = (int) (220.0F * Math.sin(t * (float) Math.PI));
+            pen.quad(x - 0.18F, y, z, x, y - 0.18F, z,
+                    x + 0.18F, y, z, x, y + 0.18F, z, light, alpha, alpha);
+            pen.quad(x, y, z - 0.6F, x - 0.12F, y, z,
+                    x, y, z + 0.6F, x + 0.12F, y, z, light, alpha, alpha);
         }
         pose.popPose();
     }
 
-    private static void lineBox(VertexConsumer out, Matrix4f m, float x0, float y0, float z0,
-                                float x1, float y1, float z1, float width, float modelScale,
-                                float grow, int r, int g, int b, float time) {
-        float dx = x1 - x0, dy = y1 - y0;
-        float len = (float)Math.sqrt(dx * dx + dy * dy);
-        float angle = (float)Math.atan2(dy, dx);
-        float cx = (x0 + x1) * 0.5F, cy = (y0 + y1) * 0.5F, cz = (z0 + z1) * 0.5F;
-        float half = Math.max(width, len * 0.5F);
-        box(out, m, -half, -width, -0.10F, half, width, 0.10F,
-                modelScale, grow, 8.5F, r, g, b, 245, time,
-                cx, cy, cz, angle);
-    }
-
-    private static void box(VertexConsumer out, Matrix4f m, float x0, float y0, float z0,
-                            float x1, float y1, float z1, float modelScale, float grow,
-                            float anchorZ, int r, int g, int b, int alpha, float time) {
-        box(out, m, x0, y0, z0, x1, y1, z1, modelScale, grow, anchorZ,
-                r, g, b, alpha, time, 0, 0, 0, 0);
-    }
-
-    private static void box(VertexConsumer out, Matrix4f m, float x0, float y0, float z0,
-                            float x1, float y1, float z1, float modelScale, float grow,
-                            float anchorZ, int r, int g, int b, int alpha, float time,
-                            float offsetX, float offsetY, float offsetZ, float rotationZ) {
-        float[][] p = {
-                {x0,y0,z0},{x1,y0,z0},{x1,y1,z0},{x0,y1,z0},
-                {x0,y0,z1},{x1,y0,z1},{x1,y1,z1},{x0,y1,z1}
-        };
-        int[][] faces = {{0,3,2,1},{4,5,6,7},{0,1,5,4},{3,7,6,2},{0,4,7,3},{1,2,6,5}};
-        float shimmer = 0.94F + 0.06F * (float)Math.sin(time * 0.08F);
-        for (int[] face : faces) {
-            put(out,m,p[face[0]],modelScale,grow,anchorZ,r,g,b,alpha,0,1,offsetX,offsetY,offsetZ,rotationZ,shimmer);
-            put(out,m,p[face[1]],modelScale,grow,anchorZ,r,g,b,alpha,1,1,offsetX,offsetY,offsetZ,rotationZ,shimmer);
-            put(out,m,p[face[2]],modelScale,grow,anchorZ,r,g,b,alpha,1,0,offsetX,offsetY,offsetZ,rotationZ,shimmer);
-            put(out,m,p[face[3]],modelScale,grow,anchorZ,r,g,b,alpha,0,0,offsetX,offsetY,offsetZ,rotationZ,shimmer);
+    private static void cone(Pen pen, float phase, float radius, float length,
+                             int[] color, int alpha) {
+        final int sides = 20;
+        final int sections = 10;
+        for (int section = 0; section < sections; section++) {
+            float t0 = (float) section / sections;
+            float t1 = (float) (section + 1) / sections;
+            float z0 = 5.0F + (length - 5.0F) * t0;
+            float z1 = 5.0F + (length - 5.0F) * t1;
+            for (int side = 0; side < sides; side++) {
+                float a0 = TAU * side / sides;
+                float a1 = TAU * (side + 1) / sides;
+                float r00 = width(radius, t0, a0, phase);
+                float r01 = width(radius, t0, a1, phase);
+                float r10 = width(radius, t1, a0, phase);
+                float r11 = width(radius, t1, a1, phase);
+                pen.quad(cos(a0) * r00, sin(a0) * r00, z0,
+                        cos(a1) * r01, sin(a1) * r01, z0,
+                        cos(a1) * r11, sin(a1) * r11, z1,
+                        cos(a0) * r10, sin(a0) * r10, z1,
+                        color, alpha, alpha);
+            }
         }
     }
 
-    private static void put(VertexConsumer out, Matrix4f m, float[] p, float modelScale,
-                            float grow, float anchorZ, int r, int g, int b, int alpha,
-                            float u, float v, float ox, float oy, float oz,
-                            float rotationZ, float shimmer) {
-        float x = p[0], y = p[1], z = p[2];
-        float c = (float)Math.cos(rotationZ), s = (float)Math.sin(rotationZ);
-        float rx = x * c - y * s, ry = x * s + y * c;
-        x = (rx + ox) * modelScale;
-        y = (ry + oy) * modelScale;
-        z = (anchorZ + (z + oz - anchorZ) * grow) * modelScale;
-        out.addVertex(m, x / 16.0F, y / 16.0F, z / 16.0F)
-                .setColor(r, g, b, Math.min(255, (int)(alpha * shimmer)))
-                .setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0x00F000F0)
-                .setNormal(0.0F, 0.0F, 1.0F);
+    private static float width(float radius, float t, float angle, float phase) {
+        float taper = (1.0F - t) * sin(Math.min(1.0F, t * 3.5F) * (float) Math.PI / 2.0F);
+        return radius * 1.25F * taper
+                * (1.0F + 0.16F * sin(phase * 3.0F + t * 14.0F - angle * 0.55F));
+    }
+
+    private static void spiral(Pen pen, float phase, float radius, float startZ,
+                               float endZ, float turns, float thickness,
+                               int[] color, int alpha) {
+        final int segments = 36;
+        for (int i = 0; i < segments; i++) {
+            float t0 = (float) i / segments;
+            float t1 = (float) (i + 1) / segments;
+            float a0 = phase + turns * TAU * t0;
+            float a1 = phase + turns * TAU * t1;
+            float r0 = radius * (1.0F - 0.92F * t0);
+            float r1 = radius * (1.0F - 0.92F * t1);
+            float z0 = startZ + (endZ - startZ) * t0;
+            float z1 = startZ + (endZ - startZ) * t1;
+            float w0 = thickness * sin(t0 * TAU / 2.0F);
+            float w1 = thickness * sin(t1 * TAU / 2.0F);
+            pen.quad(cos(a0) * r0, sin(a0) * r0, z0 - w0,
+                    cos(a0) * r0, sin(a0) * r0, z0 + w0,
+                    cos(a1) * r1, sin(a1) * r1, z1 + w1,
+                    cos(a1) * r1, sin(a1) * r1, z1 - w1,
+                    color, alpha, alpha);
+        }
+    }
+
+    private static void ring(Pen pen, float z, float radius, float thickness,
+                             int[] color, int alpha) {
+        final int segments = 28;
+        float inner = radius - thickness;
+        float outer = radius + thickness;
+        for (int i = 0; i < segments; i++) {
+            float a0 = TAU * i / segments;
+            float a1 = TAU * (i + 1) / segments;
+            pen.quad(cos(a0) * inner, sin(a0) * inner, z,
+                    cos(a0) * outer, sin(a0) * outer, z,
+                    cos(a1) * outer, sin(a1) * outer, z,
+                    cos(a1) * inner, sin(a1) * inner, z,
+                    color, alpha, alpha);
+        }
+    }
+
+    private static float sin(float value) { return (float) Math.sin(value); }
+    private static float cos(float value) { return (float) Math.cos(value); }
+
+    private record Pen(VertexConsumer out, Matrix4f matrix, float scale, float grow) {
+        void quad(float x0, float y0, float z0, float x1, float y1, float z1,
+                  float x2, float y2, float z2, float x3, float y3, float z3,
+                  int[] color, int alphaStart, int alphaEnd) {
+            float[][] points = {
+                    {x0, y0, z0}, {x1, y1, z1}, {x2, y2, z2}, {x3, y3, z3}
+            };
+            int[] order = {0, 1, 2, 3, 3, 2, 1, 0};
+            for (int i = 0; i < order.length; i++) {
+                float[] point = points[order[i]];
+                float z = 8.5F + (point[2] - 8.5F) * grow;
+                out.addVertex(matrix, point[0] * scale / 16.0F,
+                                point[1] * scale / 16.0F, z * scale / 16.0F)
+                        .setColor(color[0], color[1], color[2], i < 4 ? alphaStart : alphaEnd);
+            }
+        }
     }
 }

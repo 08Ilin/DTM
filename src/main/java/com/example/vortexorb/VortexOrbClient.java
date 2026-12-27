@@ -39,6 +39,9 @@ public class VortexOrbClient {
     private static final ResourceLocation CAST_ANIMATION_ID = ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, "cast_cross_arms");
     private static final ResourceLocation DRILL_CAST_ANIMATION_ID = ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, "drill_cast");
 
+    static int getCastTicksLeft() { return castTicksLeft; }
+    static int getCastTotalTicks() { return castTotalTicks; }
+
     public static void syncCooldownStatus(int left, int total) {
         cooldownTicksLeft = Math.max(0, left);
         cooldownTotalTicks = Math.max(1, total);

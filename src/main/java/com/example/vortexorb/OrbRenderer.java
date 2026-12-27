@@ -25,6 +25,11 @@ public final class OrbRenderer {
     }
 
     public static void render(PoseStack pose, MultiBufferSource buffers, float time, float size, int color) {
+        if (FirstPerson.fromArmEvent()) return;
+        draw(pose, buffers, time, size, color);
+    }
+
+    static void draw(PoseStack pose, MultiBufferSource buffers, float time, float size, int color) {
         VertexConsumer out = buffers.getBuffer(RenderType.lightning());
         int[] c = COLORS[color];
 
