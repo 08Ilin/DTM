@@ -159,7 +159,7 @@ public final class DrillRenderer {
             for (int i = 0; i < order.length; i++) {
                 float[] point = points[order[i]];
                 float z = 8.5F + (point[2] - 8.5F) * grow;
-                int alphaCutoff = z0 == z3 ? 4 : 2;
+                int alphaCutoff = z0 == z1 ? 4 : 2;
                 out.addVertex(matrix, point[0] * scale / 16.0F,
                                 point[1] * scale / 16.0F, z * scale / 16.0F)
                         .setColor(color[0], color[1], color[2],
