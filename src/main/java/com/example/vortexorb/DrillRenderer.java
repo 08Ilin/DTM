@@ -19,12 +19,12 @@ public final class DrillRenderer {
 
     private DrillRenderer() {}
 
-    public static void render(PoseStack pose, MultiBufferSource buffers, float time, float ignoredScale, int color) {
+    public static void render(PoseStack pose, MultiBufferSource buffers, float time, float growthProgress, int color, float modelScale) {
         int argb = OrbRenderer.argb(color);
         int red = (argb >>> 16) & 255;
         int green = (argb >>> 8) & 255;
         int blue = argb & 255;
-        float grow = 0.25F + 0.75F * Math.min(1.0F, Math.max(0.0F, ignoredScale / 0.62F));
+        float grow = 0.25F + 0.75F * Math.min(1.0F, Math.max(0.0F, growthProgress / 0.62F));
 
         pose.pushPose();
         // Blockbench model points along +Z; turn it so the drill projects out

@@ -40,7 +40,7 @@ public final class OrbHandLayer extends RenderLayer<AbstractClientPlayer, Player
         } else {
             pose.translate((left ? -1.0F : 1.0F) / 16.0F, 0.125F, -0.625F);
         }
-        if (ability == VortexOrb.ABILITY_DRILL) DrillRenderer.render(pose, buffers, ageInTicks, 0.48F, color);
+        if (ability == VortexOrb.ABILITY_DRILL) DrillRenderer.render(pose, buffers, ageInTicks, 0.62F, color, 0.82F);
         else OrbRenderer.render(pose, buffers, ageInTicks, 0.16F, color);
         pose.popPose();
     }
