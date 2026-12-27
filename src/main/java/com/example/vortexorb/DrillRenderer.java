@@ -27,6 +27,11 @@ public final class DrillRenderer {
         int red = (argb >>> 16) & 255;
         int green = (argb >>> 8) & 255;
         int blue = argb & 255;
+        if (Math.max(red, Math.max(green, blue)) < 70) {
+            red += 55;
+            green += 35;
+            blue += 80;
+        }
         int[] base = {red, green, blue};
         int[] light = {(red + 510) / 3, (green + 510) / 3, (blue + 510) / 3};
         float grow = 0.25F + 0.75F * Math.max(0.0F,
