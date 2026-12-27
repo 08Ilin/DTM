@@ -221,7 +221,9 @@ public class VortexOrbClient {
 
             PoseStack pose = e.getPoseStack();
             pose.pushPose();
-            applyHeldItemTransform(pose, e.getArm());
+            // RenderArmEvent already receives the vanilla first-person arm transform.
+            // Do not apply applyHeldItemTransform() again: that duplicates the hand offset
+            // and shifts the rendered ability away from the palm.
             int ability = VortexOrb.VISIBLE_ABILITY.getOrDefault(player.getId(), VortexOrb.clientAbility);
             if (ability == VortexOrb.ABILITY_DRILL) {
                 pose.translate(0.0F, 0.20F, -0.18F);
