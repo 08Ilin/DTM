@@ -29,7 +29,6 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -57,7 +56,6 @@ public class VortexOrb {
     private static final Map<UUID, Float> ACTIVATION_REFUND = new HashMap<>();
     private static final Map<UUID, Integer> CASTING = new HashMap<>();
     private static final Map<UUID, Integer> STUNNED = new HashMap<>();
-    private static final Map<UUID, Vec3> DRILL_ATTACK_PENDING = new HashMap<>();
     private static final Map<UUID, Integer> DRILL_DASH_TICKS = new HashMap<>();
 
     public static final Map<Integer, Integer> VISIBLE = new HashMap<>();
@@ -79,7 +77,6 @@ public class VortexOrb {
         });
 
         NeoForge.EVENT_BUS.addListener(this::onHit);
-        NeoForge.EVENT_BUS.addListener(this::onAttackEntity);
         NeoForge.EVENT_BUS.addListener(this::onDeath);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
@@ -122,7 +119,6 @@ public class VortexOrb {
             ACTIVATION_REFUND.remove(id);
             CASTING.remove(id);
             STUNNED.remove(id);
-            DRILL_ATTACK_PENDING.remove(id);
             DRILL_DASH_TICKS.remove(id);
         });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent e) -> {
@@ -167,13 +163,6 @@ public class VortexOrb {
         if (dashTicks != null) {
             if (dashTicks <= 1) DRILL_DASH_TICKS.remove(playerId);
             else DRILL_DASH_TICKS.put(playerId, dashTicks - 1);
-        }
-        Vec3 pendingDrillDash = DRILL_ATTACK_PENDING.remove(playerId);
-        if (pendingDrillDash != null && ACTIVE.contains(playerId) && ability(player) == ABILITY_DRILL) {
-            ABILITY_COOLDOWN_UNTIL.put(playerId, player.level().getGameTime() + DRILL_COOLDOWN_TICKS);
-            ACTIVATION_REFUND.remove(playerId);
-            turnOff(player);
-            startDrillDash(player, pendingDrillDash);
         }
         int castDuration = castTicks(player);
         Integer castLeft = CASTING.get(playerId);
@@ -239,6 +228,9 @@ public class VortexOrb {
         }
         if (player.tickCount % 4 == 0) {
             PacketDistributor.sendToPlayer(player, new Packets.Status(value, color(player), ability(player), MasteryData.maxEnergy(player)));
+            long cooldownLeft = Math.max(0L, ABILITY_COOLDOWN_UNTIL.getOrDefault(playerId, 0L) - player.level().getGameTime());
+            int cooldownTotal = ability(player) == ABILITY_DRILL ? DRILL_COOLDOWN_TICKS : ORB_COOLDOWN_TICKS;
+            PacketDistributor.sendToPlayer(player, new Packets.CooldownStatus((int) cooldownLeft, cooldownTotal));
         }
     }
 
@@ -257,14 +249,6 @@ public class VortexOrb {
             mob.addDeltaMovement(new Vec3(dx / dist * strength, 0.02, dz / dist * strength));
             mob.hurtMarked = true;
         }
-    }
-
-    private void onAttackEntity(AttackEntityEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)
-                || !ACTIVE.contains(player.getUUID()) || ability(player) != ABILITY_DRILL) return;
-        Vec3 direction = event.getTarget().position().subtract(player.position()).normalize();
-        if (direction.lengthSqr() < 1.0E-6D) direction = player.getLookAngle().normalize();
-        DRILL_ATTACK_PENDING.put(player.getUUID(), direction);
     }
 
     private static void startDrillDash(ServerPlayer player, Vec3 direction) {
@@ -324,7 +308,6 @@ public class VortexOrb {
         float explosionDamage = Config.EXPLOSION_DAMAGE.get().floatValue();
 
         if (ability(player) == ABILITY_DRILL) {
-            DRILL_ATTACK_PENDING.remove(player.getUUID());
             event.setAmount(Math.max(1.0F, damage * MasteryData.drillDamageMultiplier(player)));
             ACTIVATION_REFUND.remove(player.getUUID());
             turnOff(player);
@@ -489,6 +472,22 @@ public class VortexOrb {
         });
         registrar.playToClient(Packets.OpenColorScreen.TYPE, Packets.OpenColorScreen.CODEC,
                 (packet, context) -> { if (FMLEnvironment.dist == Dist.CLIENT) ClientScreenHelper.openColorScreen(); });
+        registrar.playToServer(Packets.DrillDash.TYPE, Packets.DrillDash.CODEC, (packet, context) -> {
+            ServerPlayer player = (ServerPlayer) context.player();
+            UUID id = player.getUUID();
+            if (!ACTIVE.contains(id) || ability(player) != ABILITY_DRILL) return;
+            long now = player.level().getGameTime();
+            if (now < ABILITY_COOLDOWN_UNTIL.getOrDefault(id, 0L)) return;
+            ACTIVATION_REFUND.remove(id);
+            ABILITY_COOLDOWN_UNTIL.put(id, now + DRILL_COOLDOWN_TICKS);
+            turnOff(player);
+            startDrillDash(player, player.getLookAngle());
+        });
+        registrar.playToClient(Packets.CooldownStatus.TYPE, Packets.CooldownStatus.CODEC, (packet, context) -> {
+            if (FMLEnvironment.dist == Dist.CLIENT) {
+                VortexOrbClient.syncCooldownStatus(packet.ticksLeft(), packet.totalTicks());
+            }
+        });
         registrar.playToServer(Packets.ToggleOrb.TYPE, Packets.ToggleOrb.CODEC, (packet, context) -> {
             ServerPlayer player = (ServerPlayer) context.player();
             UUID id = player.getUUID();
