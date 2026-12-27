@@ -77,7 +77,7 @@ public class MasteryScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         // Draw a clean, opaque backdrop instead of Minecraft's blurred screen background.
-        g.fill(0, 0, width, height, 0xE6000000);
+        g.fill(0, 0, width, height, 0xFF000000);
         int panelWidth = 356;
         int panelHeight = 220;
         int left = (width - panelWidth) / 2;
