@@ -71,17 +71,6 @@ public class VortexOrbClient {
     private static final KeyMapping KEY = new KeyMapping("key.vortexorb.toggle",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "key.categories.vortexorb");
 
-    /**
-     * Matches ItemInHandLayer's vanilla held-item transform for 1.21.1:
-     * rotate the hand-held item, then place its origin in the palm.
-     */
-    private static void applyHeldItemTransform(PoseStack pose, HumanoidArm arm) {
-        pose.mulPose(Axis.XP.rotationDegrees(-90.0F));
-        pose.mulPose(Axis.YP.rotationDegrees(180.0F));
-        boolean left = arm == HumanoidArm.LEFT;
-        pose.translate((left ? -1.0F : 1.0F) / 16.0F, 0.125F, -0.625F);
-    }
-
     public VortexOrbClient(IEventBus modBus) {
         modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(KEY));
 
