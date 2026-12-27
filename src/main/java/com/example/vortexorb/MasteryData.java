@@ -50,7 +50,7 @@ public final class MasteryData {
 
     public static float orbDamage(ServerPlayer p) { return 70.0F + rank(p, 0) * 10.0F; }
     public static double orbRadius(ServerPlayer p) { return 6.0D + rank(p, 1); }
-    public static double orbKnockback(ServerPlayer p) { return 3.5D + rank(p, 2) * 0.5D; }
+    public static double orbKnockback(ServerPlayer p) { return 2.0D + rank(p, 2) * 0.5D; }
     public static float drillDamageMultiplier(ServerPlayer p) { return 0.65F + rank(p, 3) * 0.10F; }
     public static int drillStun(ServerPlayer p) { return 40 + rank(p, 4) * 10; }
     public static double drillDash(ServerPlayer p) { return 2.35D + rank(p, 5) * 0.3D; }
