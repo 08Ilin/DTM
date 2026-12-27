@@ -21,10 +21,10 @@ public class MasteryScreen extends Screen {
 
     private static final int PANEL_WIDTH = 430;
     private static final int PANEL_HEIGHT = 226;
-    private static final int TILE_WIDTH = 199;
-    private static final int TILE_HEIGHT = 48;
+    private static final int TILE_WIDTH = 190;
+    private static final int TILE_HEIGHT = 42;
     private static final int TILE_GAP_X = 12;
-    private static final int TILE_GAP_Y = 10;
+    private static final int TILE_GAP_Y = 8;
 
     private int level = 1;
     private int points;
@@ -82,15 +82,15 @@ public class MasteryScreen extends Screen {
     }
 
     private int tileY(int slot) {
-        return panelTop() + 72 + (slot / 2) * (TILE_HEIGHT + TILE_GAP_Y);
+        return panelTop() + 66 + (slot / 2) * (TILE_HEIGHT + TILE_GAP_Y);
     }
 
     private int plusX(int slot) {
-        return tileX(slot) + TILE_WIDTH - 31;
+        return tileX(slot) + TILE_WIDTH - 24;
     }
 
     private int plusY(int slot) {
-        return tileY(slot) + 11;
+        return tileY(slot) + 12;
     }
 
     @Override
@@ -110,6 +110,14 @@ public class MasteryScreen extends Screen {
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private String fitText(String value, int maxWidth) {
+        String result = value;
+        while (!result.isEmpty() && font.width(result) > maxWidth) {
+            result = result.substring(0, result.length() - 1);
+        }
+        return result;
     }
 
     @Override
@@ -152,10 +160,10 @@ public class MasteryScreen extends Screen {
             g.fill(x, y + TILE_HEIGHT - 1, x + TILE_WIDTH, y + TILE_HEIGHT, 0xFF07171B);
 
             String rankText = rank + "/5";
-            g.drawString(font, NAMES[skill], x + 8, y + 7, 0xFFE5EEEE, false);
+            g.drawString(font, fitText(NAMES[skill], 112), x + 8, y + 5, 0xFFE5EEEE, false);
             g.drawString(font, rankText, x + TILE_WIDTH - 36 - font.width(rankText),
                     y + 7, gold, false);
-            g.drawString(font, DETAILS[skill], x + 8, y + 27, muted, false);
+            g.drawString(font, DETAILS[skill], x + 8, y + 23, muted, false);
 
             int px = plusX(slot);
             int py = plusY(slot);
@@ -168,7 +176,7 @@ public class MasteryScreen extends Screen {
             // Five small rank pips show progress at a glance.
             for (int pip = 0; pip < MasteryData.MAX_RANK; pip++) {
                 int pipX = x + 8 + pip * 8;
-                int pipY = y + TILE_HEIGHT - 5;
+                int pipY = y + TILE_HEIGHT - 4;
                 g.fill(pipX, pipY, pipX + 5, pipY + 2,
                         pip < rank ? accent : 0xFF405254);
             }
