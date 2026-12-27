@@ -57,6 +57,8 @@ public class VortexOrb {
     private static final Map<UUID, Integer> CASTING = new HashMap<>();
     private static final Map<UUID, Integer> STUNNED = new HashMap<>();
     private static final Map<UUID, Integer> DRILL_DASH_TICKS = new HashMap<>();
+    private static final Map<UUID, Vec3> DRILL_DASH_DIRECTION = new HashMap<>();
+    private static final Map<UUID, Set<UUID>> DRILL_DASH_HITS = new HashMap<>();
 
     public static final Map<Integer, Integer> VISIBLE = new HashMap<>();
     public static final Map<Integer, Integer> VISIBLE_ABILITY = new HashMap<>();
@@ -120,6 +122,8 @@ public class VortexOrb {
             CASTING.remove(id);
             STUNNED.remove(id);
             DRILL_DASH_TICKS.remove(id);
+            DRILL_DASH_DIRECTION.remove(id);
+            DRILL_DASH_HITS.remove(id);
         });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent e) -> {
             ENERGY.remove(e.getEntity().getUUID());
@@ -161,8 +165,33 @@ public class VortexOrb {
         UUID playerId = player.getUUID();
         Integer dashTicks = DRILL_DASH_TICKS.get(playerId);
         if (dashTicks != null) {
-            if (dashTicks <= 1) DRILL_DASH_TICKS.remove(playerId);
-            else DRILL_DASH_TICKS.put(playerId, dashTicks - 1);
+            Vec3 dashDirection = DRILL_DASH_DIRECTION.getOrDefault(playerId, Vec3.ZERO);
+            if (dashDirection.lengthSqr() > 1.0E-6D) {
+                Vec3 dashVelocity = dashDirection.scale(MasteryData.drillDash(player));
+                player.setDeltaMovement(dashVelocity);
+                player.fallDistance = 0.0F;
+                player.setOnGround(false);
+                player.hurtMarked = true;
+
+                var sweptArea = player.getBoundingBox().expandTowards(dashVelocity).inflate(0.4D);
+                Set<UUID> hitEntities = DRILL_DASH_HITS.computeIfAbsent(playerId, ignored -> new HashSet<>());
+                var targets = player.serverLevel().getEntitiesOfClass(LivingEntity.class, sweptArea,
+                        entity -> entity != player && !(entity instanceof Player)
+                                && entity.isAlive() && !hitEntities.contains(entity.getUUID()));
+                float dashDamage = Math.max(1.0F,
+                        Config.DAMAGE.get().floatValue() * MasteryData.drillDamageMultiplier(player));
+                for (LivingEntity target : targets) {
+                    hitEntities.add(target.getUUID());
+                    target.hurt(player.damageSources().playerAttack(player), dashDamage);
+                }
+            }
+            if (dashTicks <= 1) {
+                DRILL_DASH_TICKS.remove(playerId);
+                DRILL_DASH_DIRECTION.remove(playerId);
+                DRILL_DASH_HITS.remove(playerId);
+            } else {
+                DRILL_DASH_TICKS.put(playerId, dashTicks - 1);
+            }
         }
         int castDuration = castTicks(player);
         Integer castLeft = CASTING.get(playerId);
@@ -252,13 +281,16 @@ public class VortexOrb {
     }
 
     private static void startDrillDash(ServerPlayer player, Vec3 direction) {
-        Vec3 dash = direction.normalize();
+        Vec3 dash = direction.lengthSqr() > 1.0E-6D ? direction.normalize() : player.getLookAngle().normalize();
         double speed = MasteryData.drillDash(player);
-        player.setDeltaMovement(dash.x * speed, Math.max(0.12D, dash.y * 0.65D), dash.z * speed);
+        player.setDeltaMovement(dash.scale(speed));
         player.fallDistance = 0.0F;
         player.setOnGround(false);
         player.hurtMarked = true;
-        DRILL_DASH_TICKS.put(player.getUUID(), 8);
+        UUID playerId = player.getUUID();
+        DRILL_DASH_TICKS.put(playerId, 8);
+        DRILL_DASH_DIRECTION.put(playerId, dash);
+        DRILL_DASH_HITS.put(playerId, new HashSet<>());
     }
 
     private void onHit(LivingIncomingDamageEvent event) {
@@ -314,6 +346,7 @@ public class VortexOrb {
 
             Vec3 dash = target.position().subtract(player.position()).normalize();
             startDrillDash(player, dash);
+            DRILL_DASH_HITS.computeIfAbsent(player.getUUID(), ignored -> new HashSet<>()).add(target.getUUID());
 
             if (!(target instanceof Player)) {
                 STUNNED.put(target.getUUID(), MasteryData.drillStun(player));
