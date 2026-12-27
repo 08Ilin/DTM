@@ -149,7 +149,7 @@ public class VortexOrbClient {
             var mc = Minecraft.getInstance();
             if (mc.player == null || mc.options.hideGui) return;
             if (!VortexOrb.VISIBLE.containsKey(mc.player.getId())
-                    && VortexOrb.clientEnergy >= VortexOrb.clientMaxEnergy && castTicksLeft <= 0) return;
+                    && VortexOrb.clientEnergy >= VortexOrb.clientMaxEnergy && castTicksLeft <= 0 && cooldownTicksLeft <= 0) return;
             var gui = e.getGuiGraphics();
             if (castTicksLeft > 0) {
                 int barWidth = 88;
@@ -176,7 +176,7 @@ public class VortexOrbClient {
 
             int cooldownY = panelY - 7;
             gui.fill(x, cooldownY, x + panelWidth, cooldownY + 3, 0xFF263548);
-            int cooldownFill = Math.round(panelWidth * (1.0F - Mth.clamp(
+            int cooldownFill = Math.round(panelWidth * (Mth.clamp(
                     cooldownTicksLeft / (float) Math.max(1, cooldownTotalTicks), 0.0F, 1.0F)));
             if (cooldownFill > 0) {
                 gui.fill(x, cooldownY, x + cooldownFill, cooldownY + 3, 0xFFE6B84A);
