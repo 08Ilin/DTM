@@ -125,6 +125,12 @@ public class VortexOrb {
             DRILL_DASH_DIRECTION.remove(id);
             DRILL_DASH_HITS.remove(id);
         });
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.Clone e) -> {
+            if (e.isWasDeath()) {
+                // Keep all mod progression and selections when the player entity is recreated after death.
+                e.getEntity().getPersistentData().putAll(e.getOriginal().getPersistentData());
+            }
+        });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent e) -> {
             ENERGY.remove(e.getEntity().getUUID());
             LAST_HIT.remove(e.getEntity().getUUID());
