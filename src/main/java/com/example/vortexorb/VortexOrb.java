@@ -128,7 +128,14 @@ public class VortexOrb {
         NeoForge.EVENT_BUS.addListener((PlayerEvent.Clone e) -> {
             if (e.isWasDeath()) {
                 // Keep all mod progression and selections when the player entity is recreated after death.
-                e.getEntity().getPersistentData().putAll(e.getOriginal().getPersistentData());
+                var originalData = e.getOriginal().getPersistentData();
+                var newData = e.getEntity().getPersistentData();
+                for (String key : originalData.getAllKeys()) {
+                    var value = originalData.get(key);
+                    if (value != null) {
+                        newData.put(key, value.copy());
+                    }
+                }
             }
         });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent e) -> {
