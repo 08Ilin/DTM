@@ -2,6 +2,7 @@
   "key.vortexorb.toggle": "Vortex Orb",
   "key.categories.vortexorb": "Vortex Orb",
   "item.vortexorb.color_palette": "Orb Palette",
+  "item.vortexorb.ethereal_ether": "Ethereal Ether",
   "screen.vortexorb.palette.title": "Choose orb color",
   "vortexorb.energy": "Energy: %s",
   "vortexorb.no_energy": "Not enough energy",
