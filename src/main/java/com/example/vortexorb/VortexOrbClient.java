@@ -224,7 +224,7 @@ public class VortexOrbClient {
             applyHeldItemTransform(pose, e.getArm());
             int ability = VortexOrb.VISIBLE_ABILITY.getOrDefault(player.getId(), VortexOrb.clientAbility);
             if (ability == VortexOrb.ABILITY_DRILL) {
-                pose.translate(0.0F, 0.20F, -0.18F);
+                pose.translate(-0.12F, 0.20F, -0.18F);
             } else {
                 pose.translate(0.0F, 0.0F, -0.45F);
             }
