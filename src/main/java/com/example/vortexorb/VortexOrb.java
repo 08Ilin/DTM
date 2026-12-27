@@ -264,6 +264,7 @@ public class VortexOrb {
 
         LivingEntity target = event.getEntity();
         float damage = Config.DAMAGE.get().floatValue();
+        float explosionDamage = Config.EXPLOSION_DAMAGE.get().floatValue();
 
         if (ability(player) == ABILITY_DRILL) {
             event.setAmount(Math.max(1.0F, damage * 0.65F));
@@ -293,6 +294,11 @@ public class VortexOrb {
         // The directly hit target receives the normal hit event exactly once.
         event.setAmount(damage);
 
+        // The blast deals an additional hit to the directly struck target.
+        if (explosionDamage > 0.0F) {
+            target.hurt(player.damageSources().indirectMagic(player, player), explosionDamage);
+        }
+
         double radius = Config.RADIUS.get();
         var around = player.serverLevel().getEntitiesOfClass(LivingEntity.class,
                 target.getBoundingBox().inflate(radius),
@@ -302,13 +308,13 @@ public class VortexOrb {
         // Splash damage affects every living entity in range, including other players,
         // while explicitly excluding the player who triggered the orb.
         for (LivingEntity other : around) {
-            other.hurt(player.damageSources().indirectMagic(player, player), damage);
+            other.hurt(player.damageSources().indirectMagic(player, player), explosionDamage);
             double dx = other.getX() - target.getX();
             double dz = other.getZ() - target.getZ();
-            other.knockback(1.8, -dx, -dz);
+            other.knockback(2.8, -dx, -dz);
             other.hurtMarked = true;
         }
-        target.knockback(2.5, player.getX() - target.getX(), player.getZ() - target.getZ());
+        target.knockback(3.5, player.getX() - target.getX(), player.getZ() - target.getZ());
 
         // A compact vortex burst: central flash, expanding dust ring and three
         // spiralling streams of energy around the impact point.
