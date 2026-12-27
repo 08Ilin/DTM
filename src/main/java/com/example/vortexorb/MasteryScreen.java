@@ -45,6 +45,23 @@ public class MasteryScreen extends Screen {
         System.arraycopy(values, 0, ranks, 0, Math.min(values.length, ranks.length));
     }
 
+    // Explicitly disable every vanilla screen-background path. The mastery UI
+    // draws its own opaque background in render(), so no blur pass is needed.
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        // Intentionally empty.
+    }
+
+    @Override
+    protected void renderBlurredBackground(float partialTick) {
+        // Intentionally empty.
+    }
+
+    @Override
+    public void renderTransparentBackground(GuiGraphics g) {
+        // Intentionally empty.
+    }
+
     @Override
     protected void init() {
         // Request the latest server-side mastery state. The screen itself is drawn
