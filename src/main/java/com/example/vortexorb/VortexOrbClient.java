@@ -8,6 +8,8 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
@@ -31,7 +33,6 @@ import com.zigythebird.playeranimcore.enums.PlayState;
 public class VortexOrbClient {
     private static int castTicksLeft = 0;
     private static int castTotalTicks = VortexOrb.CAST_TICKS;
-    private static final KeyMapping MASTERY_KEY = new KeyMapping("key.vortexorb.mastery", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.vortexorb");
     private static final ResourceLocation CAST_ANIMATION_ID = ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, "cast_cross_arms");
     private static final ResourceLocation DRILL_CAST_ANIMATION_ID = ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, "drill_cast");
 
@@ -74,10 +75,8 @@ public class VortexOrbClient {
     }
 
     public VortexOrbClient(IEventBus modBus) {
-        modBus.addListener((RegisterKeyMappingsEvent e) -> { e.register(KEY); e.register(MASTERY_KEY); });
+        modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(KEY));
 
-        // Add a real player render layer so the orb is drawn with the entity transform
-        // and the final animated hand pose, exactly like vanilla held items.
         modBus.addListener((EntityRenderersEvent.AddLayers e) -> {
             for (PlayerSkin.Model skin : e.getSkins()) {
                 PlayerRenderer renderer = e.getSkin(skin);
@@ -85,16 +84,22 @@ public class VortexOrbClient {
             }
         });
 
-        // PAL requires animation factories to be registered on the client setup work queue on NeoForge.
-        modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(() ->
-                {
-                    PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(CAST_ANIMATION_ID, 1500, player -> createCastController(player));
-                    PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(DRILL_CAST_ANIMATION_ID, 1501, player -> createCastController(player));
-                }
-        ));
+        modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(() -> {
+            PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(CAST_ANIMATION_ID, 1500, VortexOrbClient::createCastController);
+            PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(DRILL_CAST_ANIMATION_ID, 1501, VortexOrbClient::createCastController);
+        }));
+
+        NeoForge.EVENT_BUS.addListener((ScreenEvent.Init.Post event) -> {
+            if (event.getScreen() instanceof InventoryScreen) {
+                int x = event.getScreen().width / 2 + 90;
+                int y = event.getScreen().height / 2 - 78;
+                event.addListener(Button.builder(Component.literal("✦"), button ->
+                        ClientScreenHelper.openMasteryScreen())
+                        .bounds(x, y, 24, 20).build());
+            }
+        });
 
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
-            while (MASTERY_KEY.consumeClick()) { if (Minecraft.getInstance().player != null) ClientScreenHelper.openMasteryScreen(); }
             while (KEY.consumeClick()) {
                 if (Minecraft.getInstance().player != null) {
                     PacketDistributor.sendToServer(new Packets.ToggleOrb());
@@ -110,7 +115,6 @@ public class VortexOrbClient {
             VortexOrb.VISIBLE_ABILITY.clear();
             VortexOrb.clientEnergy = VortexOrb.MAX_ENERGY;
             VortexOrb.clientMaxEnergy = VortexOrb.MAX_ENERGY;
-            VortexOrb.clientMaxEnergy = VortexOrb.MAX_ENERGY;
             VortexOrb.clientColor = 0;
             VortexOrb.clientAbility = VortexOrb.ABILITY_ORB;
         });
@@ -125,7 +129,6 @@ public class VortexOrbClient {
                 int barWidth = 132;
                 int barX = (gui.guiWidth() - barWidth) / 2;
                 int barY = gui.guiHeight() - 70;
-                // Remaining time counts down from full to zero; the bar drains as the cast completes.
                 float remaining = castTicksLeft / (float) Math.max(1, castTotalTicks);
                 int filled = Math.round(barWidth * Mth.clamp(remaining, 0.0F, 1.0F));
                 gui.fill(barX - 2, barY - 2, barX + barWidth + 2, barY + 15, 0xCC080D18);
@@ -144,7 +147,6 @@ public class VortexOrbClient {
             int energy = Mth.clamp(Math.round(VortexOrb.clientEnergy), 0, maxEnergy);
             int orbColor = OrbRenderer.argb(VortexOrb.clientColor);
 
-            // Compact dark glass panel with a subtle frame.
             gui.fill(x - 1, panelY - 1, x + panelWidth + 1, panelY + panelHeight + 1, 0x99070D18);
             gui.fill(x, panelY, x + panelWidth, panelY + panelHeight, 0xCC111C2B);
             gui.fill(x + 4, panelY + 4, x + panelWidth - 4, panelY + 5, 0x553D536B);
@@ -154,7 +156,6 @@ public class VortexOrbClient {
             gui.drawString(mc.font, value, x + panelWidth - 5 - mc.font.width(value),
                     panelY + 4, 0xFFFFFFFF, false);
 
-            // Five separate 20-point cells; each cell fills proportionally.
             int segmentY = panelY + 17;
             int segmentWidth = 19;
             int segmentGap = 2;
@@ -173,8 +174,6 @@ public class VortexOrbClient {
             }
         });
 
-        // First person: RenderArmEvent's pose is already transformed to the active arm.
-        // Apply the same local transform vanilla uses for a held item (block/item-in-hand pose).
         NeoForge.EVENT_BUS.addListener((RenderArmEvent e) -> {
             var player = e.getPlayer();
             if (player != Minecraft.getInstance().player || e.getArm() != player.getMainArm()) return;
@@ -186,12 +185,8 @@ public class VortexOrbClient {
 
             PoseStack pose = e.getPoseStack();
             pose.pushPose();
-            // RenderArmEvent already receives the first-person arm pose from
-            // ItemInHandRenderer; do not apply the model hand anchor a second time.
             applyHeldItemTransform(pose, e.getArm());
             int ability = VortexOrb.VISIBLE_ABILITY.getOrDefault(player.getId(), VortexOrb.clientAbility);
-            // Keep the sphere's original first-person placement exactly unchanged.
-            // Only the drill is shifted farther through the arm's depth.
             if (ability == VortexOrb.ABILITY_DRILL) {
                 pose.translate(0.0F, -0.20F, -0.18F);
             } else {
@@ -208,8 +203,5 @@ public class VortexOrbClient {
             }
             pose.popPose();
         });
-
-
     }
-
 }
