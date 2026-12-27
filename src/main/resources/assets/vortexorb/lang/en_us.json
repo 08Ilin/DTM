@@ -26,5 +26,8 @@
   "vortexorb.color.16": "Light Yellow",
   "vortexorb.color.17": "Silver",
   "vortexorb.color.18": "Raspberry",
-  "vortexorb.casting": "Creating orb: %s sec."
+  "vortexorb.casting": "Creating orb: %s sec.",
+  "screen.vortexorb.abilities.title": "Choose an ability",
+  "ability.vortexorb.orb": "Vortex Orb",
+  "ability.vortexorb.bur": "Energy Drill"
 }
