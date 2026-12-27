@@ -51,7 +51,7 @@ public final class FirstPerson {
         } else {
             // Place the orb just above and in front of the main-hand palm,
             // rather than floating at the lower center of the view.
-            pose.translate(0.70F * armSign, -0.36F, -0.48F);
+            pose.translate(0.08F * armSign, -0.36F, -0.48F);
             float size = casting ? 0.05F + 0.15F * progress : 0.20F;
             OrbRenderer.render(pose, event.getMultiBufferSource(), time, size, color);
         }
