@@ -4,6 +4,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 public final class MasteryData {
     public static final int MAX_LEVEL = 5;
+    public static final int MAX_RANK = 5;
     public static final String LEVEL = "vortexorb_level";
     public static final String POINTS = "vortexorb_mastery_points";
     private static final String RANKS = "vortexorb_mastery_";
@@ -25,15 +26,15 @@ public final class MasteryData {
 
     public static int rank(ServerPlayer player, int skill) {
         if (skill < 0 || skill >= 9) return 0;
-        return Math.max(0, player.getPersistentData().getInt(RANKS + skill));
+        return Math.max(0, Math.min(MAX_RANK, player.getPersistentData().getInt(RANKS + skill)));
     }
 
     public static boolean buy(ServerPlayer player, int skill) {
-        if (skill < 0 || skill >= 9 || rank(player, skill) > 0 || points(player) < 1) return false;
-        int requiredLevel = skill % 3 + 1;
-        if (level(player) < requiredLevel) return false;
+        if (skill < 0 || skill >= 9 || rank(player, skill) >= MAX_RANK || points(player) < 1) return false;
+        int nextRank = rank(player, skill) + 1;
+        if (level(player) < nextRank) return false;
         player.getPersistentData().putInt(POINTS, points(player) - 1);
-        player.getPersistentData().putInt(RANKS + skill, 1);
+        player.getPersistentData().putInt(RANKS + skill, nextRank);
         return true;
     }
 
