@@ -116,8 +116,9 @@ public class VortexOrbClient {
 
         NeoForge.EVENT_BUS.addListener((InputEvent.MouseButton.Pre e) -> {
             if (e.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT && e.getAction() == GLFW.GLFW_PRESS) {
-                var player = Minecraft.getInstance().player;
-                if (player != null && VortexOrb.VISIBLE.containsKey(player.getId())
+                var mc = Minecraft.getInstance();
+                var player = mc.player;
+                if (mc.screen == null && player != null && VortexOrb.VISIBLE.containsKey(player.getId())
                         && VortexOrb.VISIBLE_ABILITY.getOrDefault(player.getId(), VortexOrb.clientAbility) == VortexOrb.ABILITY_DRILL) {
                     PacketDistributor.sendToServer(new Packets.DrillDash());
                 }
