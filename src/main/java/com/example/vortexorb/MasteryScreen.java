@@ -76,7 +76,8 @@ public class MasteryScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        renderBackground(g, mouseX, mouseY, partialTick);
+        // Draw a clean, opaque backdrop instead of Minecraft's blurred screen background.
+        g.fill(0, 0, width, height, 0xE6000000);
         int panelWidth = 356;
         int panelHeight = 220;
         int left = (width - panelWidth) / 2;
@@ -84,7 +85,7 @@ public class MasteryScreen extends Screen {
         int accent = OrbRenderer.argb(VortexOrb.clientColor);
 
         g.fill(left - 2, top - 2, left + panelWidth + 2, top + panelHeight + 2, 0x99070D18);
-        g.fill(left, top, left + panelWidth, top + panelHeight, 0xE6111C2B);
+        g.fill(left, top, left + panelWidth, top + panelHeight, 0xFF111C2B);
         g.fill(left + 8, top + 8, left + panelWidth - 8, top + 9, 0x553D536B);
         g.fill(left + 12, top + 12, left + 15, top + 40, accent);
         g.drawString(font, "✦ МАСТЕРСТВО", left + 23, top + 15, 0xFFE2EDF8, false);
