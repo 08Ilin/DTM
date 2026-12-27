@@ -1,7 +1,6 @@
 package com.example.vortexorb;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -20,98 +19,149 @@ public class MasteryScreen extends Screen {
             "+20 энергии", "+2 энергии/сек", "−10% расхода"
     };
 
+    private static final int PANEL_WIDTH = 430;
+    private static final int PANEL_HEIGHT = 226;
+    private static final int TILE_WIDTH = 199;
+    private static final int TILE_HEIGHT = 48;
+    private static final int TILE_GAP_X = 12;
+    private static final int TILE_GAP_Y = 10;
+
     private int level = 1;
     private int points;
     private final int[] ranks = new int[9];
-    private final Button[] skillButtons = new Button[6];
     private final int ability = VortexOrb.clientAbility;
 
     public MasteryScreen() {
         super(Component.literal("Мастерство"));
     }
 
-    public void setData(int playerLevel, int masteryPoints, int[] values) {
-        level = playerLevel;
-        points = masteryPoints;
-        System.arraycopy(values, 0, ranks, 0, Math.min(values.length, ranks.length));
-        for (int i = 0; i < skillButtons.length; i++) {
-            if (skillButtons[i] != null) {
-                int skill = visibleSkills()[i];
-                skillButtons[i].setMessage(Component.literal(buttonLabel(skill)));
-                skillButtons[i].active = ranks[skill] < MasteryData.MAX_RANK
-                        && level >= ranks[skill] + 1 && points > 0;
-            }
-        }
-    }
-
     private int[] visibleSkills() {
         return ability == VortexOrb.ABILITY_DRILL ? DRILL_SKILLS : ORB_SKILLS;
     }
 
-    @Override
-    protected void init() {
-        PacketDistributor.sendToServer(new Packets.RequestMastery());
-        int panelWidth = 356;
-        int left = (width - panelWidth) / 2;
-        int top = Math.max(38, (height - 220) / 2);
-        for (int i = 0; i < 6; i++) {
-            final int slot = i;
-            int skill = visibleSkills()[i];
-            int col = i % 2;
-            int row = i / 2;
-            int x = left + 14 + col * 170;
-            int y = top + 66 + row * 48;
-            Button button = Button.builder(Component.literal(buttonLabel(skill)), b ->
-                    PacketDistributor.sendToServer(new Packets.BuyMastery(visibleSkills()[slot])))
-                    .bounds(x, y, 158, 38).build();
-            button.active = ranks[skill] < MasteryData.MAX_RANK
-                    && level >= ranks[skill] + 1 && points > 0;
-            skillButtons[i] = addRenderableWidget(button);
-        }
+    public void setData(int playerLevel, int masteryPoints, int[] values) {
+        level = playerLevel;
+        points = masteryPoints;
+        System.arraycopy(values, 0, ranks, 0, Math.min(values.length, ranks.length));
     }
 
-    private String buttonLabel(int skill) {
-        return NAMES[skill] + "  " + ranks[skill] + "/5";
+    @Override
+    protected void init() {
+        // Request the latest server-side mastery state. The screen itself is drawn
+        // without Minecraft's blurred background or the default gray button widgets.
+        PacketDistributor.sendToServer(new Packets.RequestMastery());
+    }
+
+    private int panelLeft() {
+        return (width - PANEL_WIDTH) / 2;
+    }
+
+    private int panelTop() {
+        return (height - PANEL_HEIGHT) / 2;
+    }
+
+    private int tileX(int slot) {
+        return panelLeft() + 12 + (slot % 2) * (TILE_WIDTH + TILE_GAP_X);
+    }
+
+    private int tileY(int slot) {
+        return panelTop() + 72 + (slot / 2) * (TILE_HEIGHT + TILE_GAP_Y);
+    }
+
+    private int plusX(int slot) {
+        return tileX(slot) + TILE_WIDTH - 31;
+    }
+
+    private int plusY(int slot) {
+        return tileY(slot) + 11;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            for (int slot = 0; slot < 6; slot++) {
+                int x = plusX(slot);
+                int y = plusY(slot);
+                if (mouseX >= x && mouseX < x + 22 && mouseY >= y && mouseY < y + 22) {
+                    int skill = visibleSkills()[slot];
+                    if (ranks[skill] < MasteryData.MAX_RANK
+                            && level >= ranks[skill] + 1 && points > 0) {
+                        PacketDistributor.sendToServer(new Packets.BuyMastery(skill));
+                    }
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        // Draw a clean, opaque backdrop instead of Minecraft's blurred screen background.
+        // Fully opaque black backdrop: do not call renderBackground(), which enables blur.
         g.fill(0, 0, width, height, 0xFF000000);
-        int panelWidth = 356;
-        int panelHeight = 220;
-        int left = (width - panelWidth) / 2;
-        int top = Math.max(38, (height - panelHeight) / 2);
-        int accent = OrbRenderer.argb(VortexOrb.clientColor);
 
-        g.fill(left - 2, top - 2, left + panelWidth + 2, top + panelHeight + 2, 0x99070D18);
-        g.fill(left, top, left + panelWidth, top + panelHeight, 0xFF111C2B);
-        g.fill(left + 8, top + 8, left + panelWidth - 8, top + 9, 0x553D536B);
-        g.fill(left + 12, top + 12, left + 15, top + 40, accent);
-        g.drawString(font, "✦ МАСТЕРСТВО", left + 23, top + 15, 0xFFE2EDF8, false);
+        int left = panelLeft();
+        int top = panelTop();
+        int accent = OrbRenderer.argb(VortexOrb.clientColor);
+        int gold = 0xFFFFD84A;
+        int muted = 0xFF8FA6A8;
+
+        // Compact dark teal attribute panel, inspired by the reference UI.
+        g.fill(left - 2, top - 2, left + PANEL_WIDTH + 2, top + PANEL_HEIGHT + 2, 0xFF050B10);
+        g.fill(left, top, left + PANEL_WIDTH, top + PANEL_HEIGHT, 0xFF10262A);
+        g.fill(left, top, left + 3, top + PANEL_HEIGHT, gold);
+        g.fill(left + 3, top + 30, left + PANEL_WIDTH, top + 31, 0xFF52666A);
+
+        g.drawString(font, "МАСТЕРСТВО // CORE", left + 12, top + 10, 0xFFFFE58A, false);
+        String status = "УР. " + level + "/5   ОЧКИ " + points;
+        g.drawString(font, status, left + PANEL_WIDTH - 12 - font.width(status),
+                top + 10, gold, false);
 
         String abilityName = ability == VortexOrb.ABILITY_DRILL ? "ЭНЕРГОБУР" : "ВИХРЕВАЯ СФЕРА";
-        g.drawString(font, abilityName, left + 14, top + 43, 0xFF75D9F2, false);
-        String status = "УРОВЕНЬ " + level + "/5     ОЧКИ " + points;
-        g.drawString(font, status, left + panelWidth - 14 - font.width(status), top + 15, 0xFFE6C86E, false);
+        g.fill(left + 10, top + 43, left + 13, top + 62, accent);
+        g.drawString(font, abilityName, left + 20, top + 48, accent, false);
 
-        for (int i = 0; i < 6; i++) {
-            int skill = visibleSkills()[i];
-            int col = i % 2;
-            int row = i / 2;
-            int x = left + 14 + col * 170;
-            int y = top + 66 + row * 48;
-            g.drawString(font, DETAILS[skill], x + 3, y + 39, 0xFFB7C5D6, false);
-            int barX = x + 110;
-            int barY = y + 42;
-            for (int segment = 0; segment < MasteryData.MAX_RANK; segment++) {
-                int sx = barX + segment * 9;
-                g.fill(sx, barY, sx + 7, barY + 3, segment < ranks[skill] ? accent : 0xFF263548);
+        for (int slot = 0; slot < 6; slot++) {
+            int skill = visibleSkills()[slot];
+            int x = tileX(slot);
+            int y = tileY(slot);
+            int rank = ranks[skill];
+            boolean canBuy = rank < MasteryData.MAX_RANK && level >= rank + 1 && points > 0;
+            boolean hovered = mouseX >= x && mouseX < x + TILE_WIDTH
+                    && mouseY >= y && mouseY < y + TILE_HEIGHT;
+
+            g.fill(x, y, x + TILE_WIDTH, y + TILE_HEIGHT, hovered ? 0xFF1B3B3E : 0xFF142F33);
+            g.fill(x, y, x + TILE_WIDTH, y + 1, 0xFF52666A);
+            g.fill(x, y + TILE_HEIGHT - 1, x + TILE_WIDTH, y + TILE_HEIGHT, 0xFF07171B);
+
+            String rankText = rank + "/5";
+            g.drawString(font, NAMES[skill], x + 8, y + 7, 0xFFE5EEEE, false);
+            g.drawString(font, rankText, x + TILE_WIDTH - 36 - font.width(rankText),
+                    y + 7, gold, false);
+            g.drawString(font, DETAILS[skill], x + 8, y + 27, muted, false);
+
+            int px = plusX(slot);
+            int py = plusY(slot);
+            int border = canBuy ? gold : 0xFF59696A;
+            int textColor = canBuy ? gold : 0xFF718080;
+            g.fill(px, py, px + 22, py + 22, border);
+            g.fill(px + 2, py + 2, px + 20, py + 20, 0xFF10262A);
+            g.drawCenteredString(font, "+", px + 11, py + 6, textColor);
+
+            // Five small rank pips show progress at a glance.
+            for (int pip = 0; pip < MasteryData.MAX_RANK; pip++) {
+                int pipX = x + 8 + pip * 8;
+                int pipY = y + TILE_HEIGHT - 5;
+                g.fill(pipX, pipY, pipX + 5, pipY + 2,
+                        pip < rank ? accent : 0xFF405254);
             }
         }
+
         super.render(g, mouseX, mouseY, partialTick);
     }
 
     @Override
-    public boolean isPauseScreen() { return false; }
+    public boolean isPauseScreen() {
+        return false;
+    }
 }
