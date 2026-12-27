@@ -96,6 +96,22 @@ public final class Packets {
         public CustomPacketPayload.Type<Sync> type() { return TYPE; }
     }
 
+    public record DrillDash() implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<DrillDash> TYPE = Packets.type("drill_dash");
+        public static final StreamCodec<RegistryFriendlyByteBuf, DrillDash> CODEC =
+                StreamCodec.unit(new DrillDash());
+        @Override public CustomPacketPayload.Type<DrillDash> type() { return TYPE; }
+    }
+
+    public record CooldownStatus(int ticksLeft, int totalTicks) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<CooldownStatus> TYPE = Packets.type("cooldown_status");
+        public static final StreamCodec<RegistryFriendlyByteBuf, CooldownStatus> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, CooldownStatus::ticksLeft,
+                ByteBufCodecs.VAR_INT, CooldownStatus::totalTicks,
+                CooldownStatus::new);
+        @Override public CustomPacketPayload.Type<CooldownStatus> type() { return TYPE; }
+    }
+
     public record CastStatus(int ticksLeft, int totalTicks) implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<CastStatus> TYPE = Packets.type("cast_status");
         public static final StreamCodec<RegistryFriendlyByteBuf, CastStatus> CODEC = StreamCodec.composite(
