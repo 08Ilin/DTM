@@ -19,7 +19,7 @@ public final class DrillRenderer {
 
     private DrillRenderer() {}
 
-    public static void render(PoseStack pose, MultiBufferSource buffers, float time, float growthProgress, int color, float modelScale) {
+    public static void render(PoseStack pose, MultiBufferSource buffers, float time, float growthProgress, int color, float modelScale, float modelYawDegrees) {
         int argb = OrbRenderer.argb(color);
         int red = (argb >>> 16) & 255;
         int green = (argb >>> 8) & 255;
@@ -29,7 +29,7 @@ public final class DrillRenderer {
         pose.pushPose();
         // Blockbench model points along +Z; turn it so the drill projects out
         // from the palm into the player's view (-Z), with the forearm behind it.
-        pose.mulPose(Axis.YP.rotationDegrees(180.0F));
+        pose.mulPose(Axis.YP.rotationDegrees(modelYawDegrees));
         VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(TEXTURE));
         Matrix4f matrix = pose.last().pose();
 

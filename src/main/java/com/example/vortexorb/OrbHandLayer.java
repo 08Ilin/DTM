@@ -36,11 +36,11 @@ public final class OrbHandLayer extends RenderLayer<AbstractClientPlayer, Player
         // The drill is embedded closer to the arm's centerline; the orb keeps
         // its original palm offset unchanged.
         if (ability == VortexOrb.ABILITY_DRILL) {
-            pose.translate((left ? -1.0F : 1.0F) / 16.0F, -0.05F, -0.42F);
+            pose.translate((left ? -1.0F : 1.0F) / 16.0F, -0.05F, -0.52F);
         } else {
             pose.translate((left ? -1.0F : 1.0F) / 16.0F, 0.125F, -0.625F);
         }
-        if (ability == VortexOrb.ABILITY_DRILL) DrillRenderer.render(pose, buffers, ageInTicks, 0.62F, color, 0.82F);
+        if (ability == VortexOrb.ABILITY_DRILL) DrillRenderer.render(pose, buffers, ageInTicks, 0.62F, color, 0.62F, 180.0F);
         else OrbRenderer.render(pose, buffers, ageInTicks, 0.16F, color);
         pose.popPose();
     }
