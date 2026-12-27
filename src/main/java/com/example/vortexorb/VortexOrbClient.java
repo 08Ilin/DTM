@@ -10,6 +10,7 @@ import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
@@ -90,7 +91,8 @@ public class VortexOrbClient {
         }));
 
         NeoForge.EVENT_BUS.addListener((ScreenEvent.Init.Post event) -> {
-            if (event.getScreen() instanceof InventoryScreen) {
+            if (event.getScreen() instanceof InventoryScreen
+                    || event.getScreen() instanceof CreativeModeInventoryScreen) {
                 int x = event.getScreen().width / 2 + 90;
                 int y = event.getScreen().height / 2 - 78;
                 event.addListener(Button.builder(Component.literal("✦"), button ->
