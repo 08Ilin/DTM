@@ -7,6 +7,7 @@ public final class Config {
     public static final ModConfigSpec SPEC;
 
     public static final ModConfigSpec.IntValue DAMAGE;
+    public static final ModConfigSpec.IntValue EXPLOSION_DAMAGE;
     public static final ModConfigSpec.DoubleValue RADIUS;
     public static final ModConfigSpec.IntValue HIT_COST;
     public static final ModConfigSpec.IntValue DRAIN;
@@ -20,7 +21,9 @@ public final class Config {
 
         b.push("orb");
         DAMAGE = b.comment("Урон по основной цели")
-                .defineInRange("damage", 200, 1, 1000000);
+                .defineInRange("damage", 70, 1, 1000000);
+        EXPLOSION_DAMAGE = b.comment("Дополнительный урон от взрыва вихревой сферы")
+                .defineInRange("explosionDamage", 100, 0, 1000000);
         RADIUS = b.comment("Радиус вихря (урон по площади и притяжение), блоков")
                 .defineInRange("radius", 6.0D, 1.0D, 64.0D);
         HIT_COST = b.comment("Единовременная стоимость активации сферы")
