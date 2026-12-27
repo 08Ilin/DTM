@@ -43,9 +43,11 @@ public final class DrillRenderer {
                 pose.last().pose(), modelScale, grow);
 
         float pulse = 1.0F + 0.07F * (float) Math.sin(time * 0.45F);
-        cone(pen, time, 0.75F * pulse, 21.0F, light, 130);
-        cone(pen, -time * 0.7F, 1.45F * pulse, 19.5F, base, 75);
-        cone(pen, time * 0.5F, 2.25F * pulse, 17.5F, base, 34);
+        // Opaque central body: the former low-alpha layers left only the
+        // rotating spirals visible in first person.
+        cone(pen, time * 0.22F, 1.75F * pulse, 22.0F, light, 250);
+        cone(pen, -time * 0.7F, 1.35F * pulse, 20.5F, base, 205);
+        cone(pen, time * 0.5F, 2.25F * pulse, 17.5F, base, 70);
 
         for (int i = 0; i < 4; i++) {
             float phase = i * TAU / 4.0F + time * 0.42F;

@@ -43,13 +43,16 @@ public final class FirstPerson {
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         if (ability == VortexOrb.ABILITY_DRILL) {
-            pose.translate(0.42F * armSign, -0.34F, -0.45F);
+            // Keep the drill beside the visible main hand, with its tip aimed forward.
+            pose.translate(0.48F * armSign, -0.12F, -0.52F);
             float growth = casting ? 0.08F + 0.54F * progress : 1.0F;
             DrillRenderer.render(pose, event.getMultiBufferSource(), time,
-                    growth, color, 0.55F, 180.0F + 9.0F * armSign);
+                    growth, color, 0.82F, 180.0F);
         } else {
-            pose.translate(0.38F * armSign, -0.22F, -0.75F);
-            float size = casting ? 0.04F + 0.12F * progress : 0.16F;
+            // Place the orb just above and in front of the main-hand palm,
+            // rather than floating at the lower center of the view.
+            pose.translate(0.58F * armSign, -0.10F, -0.48F);
+            float size = casting ? 0.05F + 0.15F * progress : 0.20F;
             OrbRenderer.render(pose, event.getMultiBufferSource(), time, size, color);
         }
         pose.popPose();
