@@ -179,7 +179,7 @@ public class VortexOrbClient {
             int cooldownFill = Math.round(panelWidth * (Mth.clamp(
                     cooldownTicksLeft / (float) Math.max(1, cooldownTotalTicks), 0.0F, 1.0F)));
             if (cooldownFill > 0) {
-                gui.fill(x, cooldownY, x + cooldownFill, cooldownY + 3, 0xFFE6B84A);
+                gui.fill(x, cooldownY, x + cooldownFill, cooldownY + 3, orbColor);
                 gui.fill(x, cooldownY, x + cooldownFill, cooldownY + 1, 0x99FFFFFF);
             }
             gui.fill(x - 1, panelY - 1, x + panelWidth + 1, panelY + panelHeight + 1, 0x99070D18);

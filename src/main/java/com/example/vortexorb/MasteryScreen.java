@@ -128,7 +128,7 @@ public class MasteryScreen extends Screen {
         int left = panelLeft();
         int top = panelTop();
         int accent = OrbRenderer.argb(VortexOrb.clientColor);
-        int gold = 0xFFFFD84A;
+        int gold = accent;
         int muted = 0xFF8FA6A8;
 
         // Compact dark teal attribute panel, inspired by the reference UI.
