@@ -34,25 +34,25 @@ public final class DrillRenderer {
         Matrix4f matrix = pose.last().pose();
 
         // Forearm, wrist and palm are fixed-size and sit directly over the vanilla arm.
-        box(out, matrix, -3, -3, -12, 3, 3, 0, 0.30F, 1.0F, 0.0F, red, green, blue, 220, time);
-        box(out, matrix, -2.7F, -2.7F, -1, 2.7F, 2.7F, 3, 0.30F, 1.0F, 0.0F, red, green, blue, 235, time);
-        box(out, matrix, -3, -2.5F, 2, 3, 2.5F, 7, 0.30F, 1.0F, 0.0F, red, green, blue, 245, time);
-        box(out, matrix, -4, -2, 3, -2, 1, 6, 0.30F, 1.0F, 0.0F, red, green, blue, 225, time);
+        box(out, matrix, -3, -3, -12, 3, 3, 0, modelScale, 1.0F, 0.0F, red, green, blue, 220, time);
+        box(out, matrix, -2.7F, -2.7F, -1, 2.7F, 2.7F, 3, modelScale, 1.0F, 0.0F, red, green, blue, 235, time);
+        box(out, matrix, -3, -2.5F, 2, 3, 2.5F, 7, modelScale, 1.0F, 0.0F, red, green, blue, 245, time);
+        box(out, matrix, -4, -2, 3, -2, 1, 6, modelScale, 1.0F, 0.0F, red, green, blue, 225, time);
         for (int finger = 0; finger < 4; finger++) {
             float x = -2.8F + finger * 1.5F;
             box(out, matrix, x, -1.8F, 6, x + 1.1F, 1.5F, 10.5F,
-                    0.30F, 1.0F, 0.0F, red, green, blue, 225, time);
+                    modelScale, 1.0F, 0.0F, red, green, blue, 225, time);
         }
         box(out, matrix, -1.7F, -1.7F, 6.5F, 1.7F, 1.7F, 9.5F,
-                0.30F, 1.0F, 0.0F, red, green, blue, 255, time);
+                modelScale, 1.0F, 0.0F, red, green, blue, 255, time);
 
         // The conical core grows forward from the palm; its base never leaves the hand.
         box(out, matrix, -1.35F, -1.35F, 9, 1.35F, 1.35F, 14,
-                0.30F, grow, 8.5F, red, green, blue, 255, time);
+                modelScale, grow, 8.5F, red, green, blue, 255, time);
         box(out, matrix, -0.95F, -0.95F, 14, 0.95F, 0.95F, 19,
-                0.30F, grow, 8.5F, red, green, blue, 250, time);
+                modelScale, grow, 8.5F, red, green, blue, 250, time);
         box(out, matrix, -0.12F, -0.12F, 19, 0.12F, 0.12F, 23,
-                0.30F, grow, 8.5F, 245, 252, 255, 255, time);
+                modelScale, grow, 8.5F, 245, 252, 255, 255, time);
 
         // Two animated helical energy bands around the core.
         for (int strand = 0; strand < 2; strand++) {
@@ -71,7 +71,7 @@ public final class DrillRenderer {
                 float x1 = (float)Math.cos(a1) * radius1;
                 float y1 = (float)Math.sin(a1) * radius1;
                 lineBox(out, matrix, x0, y0, z0, x1, y1, z1, 0.075F,
-                        0.30F, grow, red, green, blue, time);
+                        modelScale, grow, red, green, blue, time);
             }
         }
 
@@ -82,7 +82,7 @@ public final class DrillRenderer {
             float x = (float)Math.cos(a) * 2.0F;
             float y = (float)Math.sin(a) * 2.0F;
             lineBox(out, matrix, x, y, z, x * 1.45F, y * 1.45F + 0.25F, z + 0.8F,
-                    0.055F, 0.30F, grow, 230, 248, 255, time);
+                    0.055F, modelScale, grow, 230, 248, 255, time);
         }
         pose.popPose();
     }
