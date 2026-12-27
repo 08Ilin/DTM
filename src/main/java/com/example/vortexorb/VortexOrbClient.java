@@ -134,17 +134,18 @@ public class VortexOrbClient {
                     && VortexOrb.clientEnergy >= VortexOrb.clientMaxEnergy && castTicksLeft <= 0) return;
             var gui = e.getGuiGraphics();
             if (castTicksLeft > 0) {
-                int barWidth = 132;
+                int barWidth = 88;
                 int barX = (gui.guiWidth() - barWidth) / 2;
-                int barY = gui.guiHeight() - 70;
-                float remaining = castTicksLeft / (float) Math.max(1, castTotalTicks);
-                int filled = Math.round(barWidth * Mth.clamp(remaining, 0.0F, 1.0F));
-                gui.fill(barX - 2, barY - 2, barX + barWidth + 2, barY + 15, 0xCC080D18);
+                int barY = gui.guiHeight() - 62;
+                float progress = 1.0F - castTicksLeft / (float) Math.max(1, castTotalTicks);
+                int filled = Math.round(barWidth * Mth.clamp(progress, 0.0F, 1.0F));
+                float elapsedSeconds = (castTotalTicks - castTicksLeft) / 20.0F;
+                gui.fill(barX - 2, barY - 2, barX + barWidth + 2, barY + 9, 0xCC080D18);
                 gui.drawCenteredString(mc.font, Component.translatable("vortexorb.casting",
-                        String.format(java.util.Locale.ROOT, "%.1f", castTicksLeft / 20.0F)),
-                        gui.guiWidth() / 2, barY - 13, 0xFFEAF6FF);
-                gui.fill(barX, barY, barX + barWidth, barY + 5, 0xFF263548);
-                gui.fill(barX, barY, barX + filled, barY + 5, OrbRenderer.argb(VortexOrb.clientColor));
+                        String.format(java.util.Locale.ROOT, "%.1f", elapsedSeconds)),
+                        gui.guiWidth() / 2, barY - 12, 0xFFEAF6FF);
+                gui.fill(barX, barY, barX + barWidth, barY + 3, 0xFF263548);
+                gui.fill(barX, barY, barX + filled, barY + 3, OrbRenderer.argb(VortexOrb.clientColor));
                 gui.fill(barX, barY, barX + filled, barY + 1, 0x99FFFFFF);
             }
             int x = 12;
