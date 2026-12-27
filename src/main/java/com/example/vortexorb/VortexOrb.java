@@ -311,7 +311,7 @@ public class VortexOrb {
     private void onHit(LivingIncomingDamageEvent event) {
         if (event.getEntity() instanceof ServerPlayer damagedPlayer
                 && DRILL_DASH_TICKS.getOrDefault(damagedPlayer.getUUID(), 0) > 0) {
-            event.setAmount(event.getAmount() * 0.8F);
+            event.setAmount(event.getAmount() * 0.5F);
         }
         if (!event.getSource().is(DamageTypes.PLAYER_ATTACK)
                 || !(event.getSource().getDirectEntity() instanceof ServerPlayer player)
