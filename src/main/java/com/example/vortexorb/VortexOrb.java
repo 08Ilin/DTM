@@ -29,6 +29,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -43,7 +44,7 @@ public class VortexOrb {
     public static final int COLORS = 19;
     public static final int CAST_TICKS = 24;
     public static final int DRILL_CAST_TICKS = 20;
-    public static final int ORB_COOLDOWN_TICKS = 50; // 2.5 seconds
+    public static final int ORB_COOLDOWN_TICKS = 54; // 2.7 seconds
     public static final int DRILL_COOLDOWN_TICKS = 46; // 2.3 seconds
     public static final int ABILITY_ORB = 0;
     public static final int ABILITY_DRILL = 1;
@@ -56,6 +57,8 @@ public class VortexOrb {
     private static final Map<UUID, Float> ACTIVATION_REFUND = new HashMap<>();
     private static final Map<UUID, Integer> CASTING = new HashMap<>();
     private static final Map<UUID, Integer> STUNNED = new HashMap<>();
+    private static final Map<UUID, Vec3> DRILL_ATTACK_PENDING = new HashMap<>();
+    private static final Map<UUID, Integer> DRILL_DASH_TICKS = new HashMap<>();
 
     public static final Map<Integer, Integer> VISIBLE = new HashMap<>();
     public static final Map<Integer, Integer> VISIBLE_ABILITY = new HashMap<>();
@@ -76,6 +79,7 @@ public class VortexOrb {
         });
 
         NeoForge.EVENT_BUS.addListener(this::onHit);
+        NeoForge.EVENT_BUS.addListener(this::onAttackEntity);
         NeoForge.EVENT_BUS.addListener(this::onDeath);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
@@ -118,6 +122,8 @@ public class VortexOrb {
             ACTIVATION_REFUND.remove(id);
             CASTING.remove(id);
             STUNNED.remove(id);
+            DRILL_ATTACK_PENDING.remove(id);
+            DRILL_DASH_TICKS.remove(id);
         });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent e) -> {
             ENERGY.remove(e.getEntity().getUUID());
@@ -157,6 +163,18 @@ public class VortexOrb {
     private void onTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !player.isAlive()) return;
         UUID playerId = player.getUUID();
+        Integer dashTicks = DRILL_DASH_TICKS.get(playerId);
+        if (dashTicks != null) {
+            if (dashTicks <= 1) DRILL_DASH_TICKS.remove(playerId);
+            else DRILL_DASH_TICKS.put(playerId, dashTicks - 1);
+        }
+        Vec3 pendingDrillDash = DRILL_ATTACK_PENDING.remove(playerId);
+        if (pendingDrillDash != null && ACTIVE.contains(playerId) && ability(player) == ABILITY_DRILL) {
+            ABILITY_COOLDOWN_UNTIL.put(playerId, player.level().getGameTime() + DRILL_COOLDOWN_TICKS);
+            ACTIVATION_REFUND.remove(playerId);
+            turnOff(player);
+            startDrillDash(player, pendingDrillDash);
+        }
         int castDuration = castTicks(player);
         Integer castLeft = CASTING.get(playerId);
         if (castLeft != null) {
@@ -241,7 +259,29 @@ public class VortexOrb {
         }
     }
 
+    private void onAttackEntity(AttackEntityEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)
+                || !ACTIVE.contains(player.getUUID()) || ability(player) != ABILITY_DRILL) return;
+        Vec3 direction = event.getTarget().position().subtract(player.position()).normalize();
+        if (direction.lengthSqr() < 1.0E-6D) direction = player.getLookAngle().normalize();
+        DRILL_ATTACK_PENDING.put(player.getUUID(), direction);
+    }
+
+    private static void startDrillDash(ServerPlayer player, Vec3 direction) {
+        Vec3 dash = direction.normalize();
+        double speed = MasteryData.drillDash(player);
+        player.setDeltaMovement(dash.x * speed, Math.max(0.12D, dash.y * 0.65D), dash.z * speed);
+        player.fallDistance = 0.0F;
+        player.setOnGround(false);
+        player.hurtMarked = true;
+        DRILL_DASH_TICKS.put(player.getUUID(), 8);
+    }
+
     private void onHit(LivingIncomingDamageEvent event) {
+        if (event.getEntity() instanceof ServerPlayer damagedPlayer
+                && DRILL_DASH_TICKS.getOrDefault(damagedPlayer.getUUID(), 0) > 0) {
+            event.setAmount(event.getAmount() * 0.8F);
+        }
         if (!event.getSource().is(DamageTypes.PLAYER_ATTACK)
                 || !(event.getSource().getDirectEntity() instanceof ServerPlayer player)
                 || !ACTIVE.contains(player.getUUID())) return;
@@ -284,15 +324,13 @@ public class VortexOrb {
         float explosionDamage = Config.EXPLOSION_DAMAGE.get().floatValue();
 
         if (ability(player) == ABILITY_DRILL) {
+            DRILL_ATTACK_PENDING.remove(player.getUUID());
             event.setAmount(Math.max(1.0F, damage * MasteryData.drillDamageMultiplier(player)));
             ACTIVATION_REFUND.remove(player.getUUID());
             turnOff(player);
 
             Vec3 dash = target.position().subtract(player.position()).normalize();
-            player.setDeltaMovement(dash.x * MasteryData.drillDash(player), Math.max(0.12D, dash.y * 0.65D), dash.z * MasteryData.drillDash(player));
-            player.fallDistance = 0.0F;
-            player.setOnGround(false);
-            player.hurtMarked = true;
+            startDrillDash(player, dash);
 
             if (!(target instanceof Player)) {
                 STUNNED.put(target.getUUID(), MasteryData.drillStun(player));
