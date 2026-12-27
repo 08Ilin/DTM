@@ -320,7 +320,7 @@ public class VortexOrb {
             other.hurt(player.damageSources().indirectMagic(player, player), explosionDamage);
             double dx = other.getX() - target.getX();
             double dz = other.getZ() - target.getZ();
-            other.knockback(2.8, -dx, -dz);
+            other.knockback(1.8, -dx, -dz);
             other.hurtMarked = true;
         }
         target.knockback(MasteryData.orbKnockback(player), player.getX() - target.getX(), player.getZ() - target.getZ());
