@@ -33,9 +33,16 @@ import com.zigythebird.playeranimcore.enums.PlayState;
 @Mod(value = VortexOrb.ID, dist = Dist.CLIENT)
 public class VortexOrbClient {
     private static int castTicksLeft = 0;
+    private static int cooldownTicksLeft = 0;
+    private static int cooldownTotalTicks = VortexOrb.ORB_COOLDOWN_TICKS;
     private static int castTotalTicks = VortexOrb.CAST_TICKS;
     private static final ResourceLocation CAST_ANIMATION_ID = ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, "cast_cross_arms");
     private static final ResourceLocation DRILL_CAST_ANIMATION_ID = ResourceLocation.fromNamespaceAndPath(VortexOrb.ID, "drill_cast");
+
+    public static void syncCooldownStatus(int left, int total) {
+        cooldownTicksLeft = Math.max(0, left);
+        cooldownTotalTicks = Math.max(1, total);
+    }
 
     public static void syncCastStatus(int left, int total) {
         int previous = castTicksLeft;
@@ -107,6 +114,15 @@ public class VortexOrbClient {
             }
         });
 
+        NeoForge.EVENT_BUS.addListener((InputEvent.MouseButton.Pre e) -> {
+            if (e.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT && e.getAction() == GLFW.GLFW_PRESS) {
+                var player = Minecraft.getInstance().player;
+                if (player != null && VortexOrb.VISIBLE.containsKey(player.getId())
+                        && VortexOrb.VISIBLE_ABILITY.getOrDefault(player.getId(), VortexOrb.clientAbility) == VortexOrb.ABILITY_DRILL) {
+                    PacketDistributor.sendToServer(new Packets.DrillDash());
+                }
+            }
+        });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             while (KEY.consumeClick()) {
                 if (Minecraft.getInstance().player != null) {
@@ -116,9 +132,11 @@ public class VortexOrbClient {
         });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             if (castTicksLeft > 0) castTicksLeft--;
+            if (cooldownTicksLeft > 0) cooldownTicksLeft--;
         });
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
             castTicksLeft = 0;
+            cooldownTicksLeft = 0;
             VortexOrb.VISIBLE.clear();
             VortexOrb.VISIBLE_ABILITY.clear();
             VortexOrb.clientEnergy = VortexOrb.MAX_ENERGY;
@@ -156,6 +174,14 @@ public class VortexOrbClient {
             int energy = Mth.clamp(Math.round(VortexOrb.clientEnergy), 0, maxEnergy);
             int orbColor = OrbRenderer.argb(VortexOrb.clientColor);
 
+            int cooldownY = panelY - 7;
+            gui.fill(x, cooldownY, x + panelWidth, cooldownY + 3, 0xFF263548);
+            int cooldownFill = Math.round(panelWidth * (1.0F - Mth.clamp(
+                    cooldownTicksLeft / (float) Math.max(1, cooldownTotalTicks), 0.0F, 1.0F)));
+            if (cooldownFill > 0) {
+                gui.fill(x, cooldownY, x + cooldownFill, cooldownY + 3, 0xFFE6B84A);
+                gui.fill(x, cooldownY, x + cooldownFill, cooldownY + 1, 0x99FFFFFF);
+            }
             gui.fill(x - 1, panelY - 1, x + panelWidth + 1, panelY + panelHeight + 1, 0x99070D18);
             gui.fill(x, panelY, x + panelWidth, panelY + panelHeight, 0xCC111C2B);
             gui.fill(x + 4, panelY + 4, x + panelWidth - 4, panelY + 5, 0x553D536B);
