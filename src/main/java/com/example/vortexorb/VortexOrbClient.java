@@ -91,8 +91,14 @@ public class VortexOrbClient {
         }));
 
         NeoForge.EVENT_BUS.addListener((ScreenEvent.Init.Post event) -> {
-            if (event.getScreen() instanceof InventoryScreen
-                    || event.getScreen() instanceof CreativeModeInventoryScreen) {
+            if (event.getScreen() instanceof CreativeModeInventoryScreen) {
+                // Match the upper-right mastery tab position shown in the creative inventory reference.
+                int x = event.getScreen().width / 2 + 183;
+                int y = event.getScreen().height / 2 - 144;
+                event.addListener(Button.builder(Component.literal("✦"), button ->
+                        ClientScreenHelper.openMasteryScreen())
+                        .bounds(x, y, 48, 38).build());
+            } else if (event.getScreen() instanceof InventoryScreen) {
                 int x = event.getScreen().width / 2 + 90;
                 int y = event.getScreen().height / 2 - 78;
                 event.addListener(Button.builder(Component.literal("✦"), button ->
