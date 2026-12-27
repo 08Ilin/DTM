@@ -43,6 +43,8 @@ public class VortexOrb {
     public static final int COLORS = 19;
     public static final int CAST_TICKS = 24;
     public static final int DRILL_CAST_TICKS = 20;
+    public static final int ORB_COOLDOWN_TICKS = 50; // 2.5 seconds
+    public static final int DRILL_COOLDOWN_TICKS = 46; // 2.3 seconds
     public static final int ABILITY_ORB = 0;
     public static final int ABILITY_DRILL = 1;
 
@@ -50,6 +52,7 @@ public class VortexOrb {
     private static final Map<UUID, Float> ENERGY = new HashMap<>();
     private static final Map<UUID, Integer> COLOR = new HashMap<>();
     private static final Map<UUID, Long> LAST_HIT = new HashMap<>();
+    private static final Map<UUID, Long> ABILITY_COOLDOWN_UNTIL = new HashMap<>();
     private static final Map<UUID, Float> ACTIVATION_REFUND = new HashMap<>();
     private static final Map<UUID, Integer> CASTING = new HashMap<>();
     private static final Map<UUID, Integer> STUNNED = new HashMap<>();
@@ -111,6 +114,7 @@ public class VortexOrb {
             ENERGY.remove(id);
             COLOR.remove(id);
             LAST_HIT.remove(id);
+            ABILITY_COOLDOWN_UNTIL.remove(id);
             ACTIVATION_REFUND.remove(id);
             CASTING.remove(id);
             STUNNED.remove(id);
@@ -255,6 +259,10 @@ public class VortexOrb {
             return;
         }
         LAST_HIT.put(player.getUUID(), now);
+
+        // Start the selected ability's cooldown when its effect is successfully triggered.
+        int cooldown = ability(player) == ABILITY_DRILL ? DRILL_COOLDOWN_TICKS : ORB_COOLDOWN_TICKS;
+        ABILITY_COOLDOWN_UNTIL.put(player.getUUID(), now + cooldown);
 
         // The orb is consumed by the first successful hit; activation is not refunded.
         ACTIVATION_REFUND.remove(player.getUUID());
@@ -462,6 +470,10 @@ public class VortexOrb {
                         SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.5F, 1.3F);
             } else if (!player.getMainHandItem().isEmpty()) {
                 player.displayClientMessage(Component.translatable("vortexorb.palette_hands"), true);
+            } else if (player.level().getGameTime() < ABILITY_COOLDOWN_UNTIL.getOrDefault(id, 0L)) {
+                long remaining = ABILITY_COOLDOWN_UNTIL.get(id) - player.level().getGameTime();
+                player.displayClientMessage(Component.literal(String.format(java.util.Locale.ROOT,
+                        "Способность перезаряжается: %.1f сек.", remaining / 20.0D)), true);
             } else if (energy(player) >= Config.HIT_COST.get()) {
                 float activationCost = Config.HIT_COST.get().floatValue();
                 ENERGY.put(id, Math.max(0.0F, energy(player) - activationCost));
