@@ -167,7 +167,9 @@ public class VortexOrb {
         if (dashTicks != null) {
             Vec3 dashDirection = DRILL_DASH_DIRECTION.getOrDefault(playerId, Vec3.ZERO);
             if (dashDirection.lengthSqr() > 1.0E-6D) {
-                Vec3 dashVelocity = dashDirection.scale(MasteryData.drillDash(player));
+                double dashSpeed = MasteryData.drillDash(player);
+                Vec3 dashVelocity = new Vec3(dashDirection.x * dashSpeed,
+                        dashDirection.y * dashSpeed * 0.5D, dashDirection.z * dashSpeed);
                 player.setDeltaMovement(dashVelocity);
                 player.fallDistance = 0.0F;
                 player.setOnGround(false);
@@ -283,7 +285,7 @@ public class VortexOrb {
     private static void startDrillDash(ServerPlayer player, Vec3 direction) {
         Vec3 dash = direction.lengthSqr() > 1.0E-6D ? direction.normalize() : player.getLookAngle().normalize();
         double speed = MasteryData.drillDash(player);
-        player.setDeltaMovement(dash.scale(speed));
+        player.setDeltaMovement(dash.x * speed, dash.y * speed * 0.5D, dash.z * speed);
         player.fallDistance = 0.0F;
         player.setOnGround(false);
         player.hurtMarked = true;
