@@ -157,7 +157,7 @@ public class MasteryScreen extends Screen {
             }
         }
 
-        super.render(g, mouseX, mouseY, partialTick);
+        // Do not call Screen.render(): it redraws the background and applies vanilla blur.
     }
 
     @Override
